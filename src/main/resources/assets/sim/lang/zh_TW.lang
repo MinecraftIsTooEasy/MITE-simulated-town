@@ -1,0 +1,171 @@
+# 模擬城市 —— 繁體中文
+# 鍵名沿用 1.12.2 原版命名，便於對照遷移
+
+# ---------------------------------------------------------------- 通用
+container.sim.title=丨 模擬城市 丨
+container.sim.config_name1=模擬城市遊戲配置
+container.sim.config_name2=模擬城市 NPC 名稱設置
+configgui.title=模擬城市配置
+
+# ---------------------------------------------------------------- 方塊：核心功能箱
+tile.controlBox.name=控制箱
+tile.controlBox.top.name=建築盒控制箱
+tile.controlBox.atm.name=銀行控制箱
+tile.controlBox.other.name=其他控制箱
+tile.constructor_box.name=建築箱
+tile.city_box.name=城市箱
+tile.farmingBox.name=養殖箱
+tile.miningBox.name=採礦箱
+tile.pathBox.name=路徑箱
+tile.markerBar.name=標記棒
+
+# ---------------------------------------------------------------- 方塊：裝飾
+tile.lightBox.name=燈箱
+tile.lightBox.white.name=白色燈箱
+tile.lightBox.red.name=紅色燈箱
+tile.lightBox.orange.name=橙色燈箱
+tile.lightBox.yellow.name=黃色燈箱
+tile.lightBox.green.name=綠色燈箱
+tile.lightBox.blue.name=藍色燈箱
+tile.lightBox.purple.name=紫色燈箱
+tile.lightBox.rainbow.name=彩色燈箱
+tile.livingBlock.name=地毯
+tile.livingBlock.white.name=白色地毯
+tile.livingBlock.orange.name=橙色地毯
+tile.livingBlock.magenta.name=品紅色地毯
+tile.livingBlock.lightblue.name=淺藍色地毯
+tile.livingBlock.yellow.name=黃色地毯
+tile.livingBlock.lime.name=淺綠色地毯
+tile.livingBlock.pink.name=粉色地毯
+tile.livingBlock.gray.name=灰色地毯
+tile.livingBlock.silver.name=銀白色地毯
+tile.livingBlock.cyan.name=青色地毯
+tile.livingBlock.purple.name=紫色地毯
+tile.livingBlock.blue.name=藍色地毯
+tile.livingBlock.brown.name=棕色地毯
+tile.livingBlock.green.name=綠色地毯
+tile.livingBlock.red.name=紅色地毯
+tile.livingBlock.black.name=黑色地毯
+tile.compositeBrick.name=複合磚
+
+# ---------------------------------------------------------------- 方塊：特殊
+tile.blockSpecial.name=空氣
+tile.blockCarbonDioxide.name=二氧化碳
+tile.blockRadiationGas.name=輻射氣體
+tile.blockSulphurDioxide.name=二氧化硫
+tile.blockGasDispenser.carbonDioxide.name=二氧化碳充氣機
+tile.blockGasDispenser.sulphurDioxide.name=二氧化硫充氣機
+tile.blockGasDispenser.radiationGas.name=輻射氣體充氣機
+
+# ---------------------------------------------------------------- 方塊：工業
+tile.windmill.name=風車
+tile.cheeseBlock.name=奶酪塊
+tile.fluidMilk.name=液體奶
+
+# ---------------------------------------------------------------- 方塊：錫
+tile.tinOre.name=錫礦石
+tile.tinBlock.name=錫塊
+
+# ---------------------------------------------------------------- 物品：錫系（本站新增金屬）
+item.tinIngot.name=錫錠
+item.tinNugget.name=錫粒
+item.tinPickaxe.name=錫鎬
+item.tinShovel.name=錫鏟
+item.tinAxe.name=錫斧
+item.tinHoe.name=錫鋤
+item.tinSword.name=錫劍
+item.tinHelmet.name=錫頭盔
+item.tinChestplate.name=錫胸甲
+item.tinLeggings.name=錫護腿
+item.tinBoots.name=錫靴子
+
+# ---------------------------------------------------------------- 物品
+item.simReel.name=模擬城市啟動卷軸
+container.sim.copper_ingot=用來合成銅製工具
+container.sim.tin_ingot=用來合成錫製工具
+
+# ---------------------------------------------------------------- 物品：食物（T4，對照原版）
+item.foodBurger.name=漢堡
+item.foodCheeseburger.name=芝士漢堡
+item.foodFries.name=炸薯條
+item.drinkBeer.name=啤酒
+
+# ---------------------------------------------------------------- 聊天提示
+chat.sim.saving=模擬城市mod即將保存城市數據 期間可能卡頓
+
+# ---------------------------------------------------------------- 提示
+block.sim.control_box.tooltip=控制箱：右鍵打開管理界面
+block.sim.composite_brick.tooltip=複合磚：高強度建築材料，可用鎬開採
+block.sim.cheeseBlock.tooltip=奶酪塊，用戶製作奶酪漢堡
+
+# ---------------------------------------------------------------- 實體
+entity.sim:npc.name=市民
+
+# ---------------------------------------------------------------- 锡衍生物 + 锡工作台（2026-10-05）
+item.tinMattock.name=錫鎬
+item.tinBattleAxe.name=錫戰斧
+item.tinWarHammer.name=錫戰鎚
+item.tinScythe.name=錫鐮
+item.tinHatchet.name=錫手斧
+item.tinShears.name=錫剪
+item.tinKnife.name=錫刀
+tile.tinWorkbench.name=錫工作台
+
+# ---------------------------------------------------------------- ManyLib 配置選單（2026-10-06）
+config.tab.generic=模擬城市設定
+config.tab.generic.comment=市民姓名風格、藍圖語言、備份間隔、尋路嘗試次數。
+config.name.npcNameStyle=市民姓名風格
+config.comment.npcNameStyle=決定市民叫什麼、用哪種語言的表。跟隨遊戲語言=按目前用戶端語言自動選中文或英文表（原版行為）；強制中文/英文則無視遊戲語言。全名順序跟隨該風格（英文「名 姓」、中文「姓 名」）。
+config.enum.npcNameStyle.AUTO=跟隨遊戲語言
+config.enum.npcNameStyle.ZH=強制中文名
+config.enum.npcNameStyle.EN=強制英文名
+config.name.autoSaveInterval=定時備份間隔（秒）
+config.comment.autoSaveInterval=城市資料自動備份的間隔秒數。預設 300 秒=5 分鐘，可設範圍 30~3600 秒。間隔越短越安全，但硬碟寫入也越頻繁。存檔寫在存檔目錄下sim/backup/，只保留最近 5 份。
+
+# ---------------------------------------------------------------- 創造模式物品欄（2026-10-06）
+itemGroup.SimulatedTown=模擬城市
+itemGroup.search=搜尋
+itemGroup.inventory=物品欄
+
+# ---------------------------------------------------------------- 锡锁链 / 锡币 / 锡砧（2026-11-07）
+item.tinChain.name=錫鎖鏈
+item.tinChainHelmet.name=錫鎖鏈頭盔
+item.tinChainChestplate.name=錫鎖鏈胸甲
+item.tinChainLeggings.name=錫鎖鏈護腿
+item.tinChainBoots.name=錫鎖鏈靴子
+item.tinCoin.name=錫幣
+tile.tinAnvil.name=錫砧
+tile.tinAnvil.intact.name=錫砧
+tile.tinAnvil.slightlyDamaged.name=錫砧（輕微損壞）
+tile.tinAnvil.veryDamaged.name=錫砧（嚴重損壞）
+
+# D7 原版配置补齐 + 停雨提示
+chat.sim.xiayu=模擬城市：已自動停止下雨。
+config.name.populationLimit=城市人口上限
+config.comment.populationLimit=城市人口上限，0=不限。達到上限後不再自然生成新市民。原版預設 0。
+config.name.lumberArea=伐木採集範圍
+config.comment.lumberArea=伐木工/玻璃匠的搜尋半徑（原版預設 60）。移植版無這兩個 Job，故僅保留設定。
+config.name.folkTalking=市民上崗語音
+config.comment.folkTalking=市民上崗時是否播放語音（原版預設開）。移植版無對應音效資源，故僅保留設定。
+config.name.expensiveRecipes=昂貴配方
+config.comment.expensiveRecipes=是否使用原版的昂貴配方（原版預設關）。原版此項自身未接線，故僅保留設定。
+config.name.materialReminderInterval=缺料提醒間隔
+config.comment.materialReminderInterval=缺料提醒間隔（原版預設 3，<=0 回退 2000）。原版此項自身未接線，故僅保留設定。
+config.name.stopRain=城市自動停雨
+config.comment.stopRain=城市執行時自動停雨（原版預設關）。開啟後主世界降雨會被持續壓制，每個遊戲日提示一次。
+config.name.folkTalkingEnglish=市民姓名用英文（原版欄位）
+config.comment.folkTalkingEnglish=原版姓名欄位，目前由「市民姓名風格」覆蓋，故僅保留設定。
+
+# 原始資料 UI（config/sim-hud.properties useOriginalHud=true）
+container.sim.trhsy3=人口
+container.sim.trhsy4=資金
+container.sim.trhsy5=正在載入模擬城市...
+container.sim.title_days=第%s天
+container.sim.simSun=週日
+container.sim.simMon=週一
+container.sim.simTue=週二
+container.sim.simWed=週三
+container.sim.simThu=週四
+container.sim.simFri=週五
+container.sim.simSat=週六
+container.sim.main_is_old= 年紀大了，感覺不太好……哦不！

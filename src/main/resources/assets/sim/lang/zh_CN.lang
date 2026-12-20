@@ -1,0 +1,183 @@
+# 模拟城市 —— 简体中文
+# 键名沿用 1.12.2 原版命名，便于对照迁移
+
+# ---------------------------------------------------------------- 通用
+container.sim.title=丨 模拟城市 丨
+container.sim.config_name1=模拟城市游戏配置
+container.sim.config_name2=模拟城市 NPC 名称设置
+configgui.title=模拟城市配置
+
+# ---------------------------------------------------------------- 方块：核心功能箱
+tile.controlBox.name=控制箱
+tile.controlBox.top.name=建筑盒控制箱
+tile.controlBox.atm.name=银行控制箱
+tile.controlBox.other.name=其他控制箱
+tile.constructor_box.name=建筑箱
+tile.city_box.name=城市箱
+tile.farmingBox.name=养殖箱
+tile.miningBox.name=采矿箱
+tile.pathBox.name=路径箱
+tile.markerBar.name=标记棒
+
+# ---------------------------------------------------------------- 方块：装饰
+tile.lightBox.name=灯箱
+tile.lightBox.white.name=白色灯箱
+tile.lightBox.red.name=红色灯箱
+tile.lightBox.orange.name=橙色灯箱
+tile.lightBox.yellow.name=黄色灯箱
+tile.lightBox.green.name=绿色灯箱
+tile.lightBox.blue.name=蓝色灯箱
+tile.lightBox.purple.name=紫色灯箱
+tile.lightBox.rainbow.name=彩色灯箱
+tile.livingBlock.name=地毯
+tile.livingBlock.white.name=白色地毯
+tile.livingBlock.orange.name=橙色地毯
+tile.livingBlock.magenta.name=品红色地毯
+tile.livingBlock.lightblue.name=浅蓝色地毯
+tile.livingBlock.yellow.name=黄色地毯
+tile.livingBlock.lime.name=浅绿色地毯
+tile.livingBlock.pink.name=粉色地毯
+tile.livingBlock.gray.name=灰色地毯
+tile.livingBlock.silver.name=银白色地毯
+tile.livingBlock.cyan.name=青色地毯
+tile.livingBlock.purple.name=紫色地毯
+tile.livingBlock.blue.name=蓝色地毯
+tile.livingBlock.brown.name=棕色地毯
+tile.livingBlock.green.name=绿色地毯
+tile.livingBlock.red.name=红色地毯
+tile.livingBlock.black.name=黑色地毯
+tile.compositeBrick.name=复合砖
+
+# ---------------------------------------------------------------- 方块：特殊
+tile.blockSpecial.name=空气
+tile.blockCarbonDioxide.name=二氧化碳
+tile.blockRadiationGas.name=辐射气体
+tile.blockSulphurDioxide.name=二氧化硫
+tile.blockGasDispenser.carbonDioxide.name=二氧化碳充气机
+tile.blockGasDispenser.sulphurDioxide.name=二氧化硫充气机
+tile.blockGasDispenser.radiationGas.name=辐射气体充气机
+
+# ---------------------------------------------------------------- 方块：工业
+tile.windmill.name=风车
+tile.cheeseBlock.name=奶酪块
+tile.fluidMilk.name=液体奶
+
+# ---------------------------------------------------------------- 方块：锡
+tile.tinOre.name=锡矿石
+tile.tinBlock.name=锡块
+
+# ---------------------------------------------------------------- 物品：锡系（本站新增金属）
+item.tinIngot.name=锡锭
+item.tinNugget.name=锡粒
+item.tinPickaxe.name=锡镐
+item.tinShovel.name=锡铲
+item.tinAxe.name=锡斧
+item.tinHoe.name=锡锄
+item.tinSword.name=锡剑
+item.tinHelmet.name=锡头盔
+item.tinChestplate.name=锡胸甲
+item.tinLeggings.name=锡护腿
+item.tinBoots.name=锡靴子
+
+# ---------------------------------------------------------------- 物品
+item.simReel.name=模拟城市启动卷轴
+container.sim.copper_ingot=用来合成铜制工具
+container.sim.tin_ingot=用来合成锡制工具
+
+# ---------------------------------------------------------------- 物品：食物（T4，对照原版）
+item.foodBurger.name=汉堡
+item.foodCheeseburger.name=芝士汉堡
+item.foodFries.name=炸薯条
+item.drinkBeer.name=啤酒
+
+# ---------------------------------------------------------------- 聊天提示
+chat.sim.saving=模拟城市mod即将保存城市数据 期间可能卡顿
+
+# ---------------------------------------------------------------- 提示
+block.sim.control_box.tooltip=控制箱：右键打开管理界面
+block.sim.composite_brick.tooltip=复合砖：高强度建筑材料，可用镐开采
+block.sim.cheeseBlock.tooltip=奶酪块，用户制作奶酪汉堡
+
+# ---------------------------------------------------------------- 实体
+entity.sim:npc.name=市民
+
+# ---------------------------------------------------------------- 锡衍生物 + 锡工作台（2026-10-05）
+item.tinMattock.name=锡镢
+item.tinBattleAxe.name=锡战斧
+item.tinWarHammer.name=锡战锤
+item.tinScythe.name=锡镰
+item.tinHatchet.name=锡手斧
+item.tinShears.name=锡剪
+item.tinKnife.name=锡刀
+tile.tinWorkbench.name=锡工作台
+
+# ---------------------------------------------------------------- ManyLib 配置菜单（2026-10-06）
+# 键格式由 ManyLib 2.3.1 源码实证：
+#   IConfigBase.getConfigGuiDisplayName()  → config.name.<配置名>（键缺失时回落成配置名本身）
+#   IConfigBase.getConfigGuiDisplayComment()→ config.comment.<配置名>
+#   ConfigTab.getGuiDisplayName()          → config.tab.<页签名>
+#   ConfigEnum.getDisplayText()            → config.enum.<配置名>.<枚举常量名>
+# 键是"裸键无命名空间"，但 MITE 的 Locale.loadLocaleDataFiles 会遍历
+# resourceManager.getResourceDomains() 把所有域（含 sim）的 lang/<locale>.lang
+# 合并进同一张表，所以写在 assets/sim/lang/ 下即可生效。
+config.tab.generic=模拟城市设置
+config.tab.generic.comment=市民姓名风格、蓝图语言、备份间隔、寻路尝试次数。
+config.name.npcNameStyle=市民姓名风格
+config.comment.npcNameStyle=决定市民叫什么、用哪种语言的表。跟随游戏语言=按当前客户端语言自动选中文或英文表（原版行为）；强制中文/英文则无视游戏语言。名字表照抄原版，名按性别取，全名顺序跟随该风格（英文「名 姓」、中文「姓 名」）。
+config.enum.npcNameStyle.AUTO=跟随游戏语言
+config.enum.npcNameStyle.ZH=强制中文名
+config.enum.npcNameStyle.EN=强制英文名
+config.name.autoSaveInterval=定时备份间隔（秒）
+config.comment.autoSaveInterval=城市数据自动备份的间隔秒数。默认 300 秒=5分钟，可设范围 30~3600 秒。间隔越短越安全，但硬盘写入也越频繁。存档写在存档目录下sim/backup/，只保留最近 5 份。
+
+# ---------------------------------------------------------------- 创造模式物品栏（2026-10-06）
+# MITE CreativeTabs.getTranslatedTabLabel() 源码实证：
+#   return "itemGroup." + getTabLabel();
+# 而 SimCreativeTabs.TabSim 的构造参数是 "SimulatedTown" → 键必须是 itemGroup.SimulatedTown
+# （注意：不是 creativeTab.* 也不是 tab.*，MITE 用的是 itemGroup 前缀）
+itemGroup.SimulatedTown=模拟城市
+itemGroup.search=搜索
+itemGroup.inventory=物品栏
+
+# ---------------------------------------------------------------- 锡锁链 / 锡币 / 锡砧（2026-11-07）
+item.tinChain.name=锡锁链
+item.tinChainHelmet.name=锡锁链头盔
+item.tinChainChestplate.name=锡锁链胸甲
+item.tinChainLeggings.name=锡锁链护腿
+item.tinChainBoots.name=锡锁链靴子
+item.tinCoin.name=锡币
+tile.tinAnvil.name=锡砧
+tile.tinAnvil.intact.name=锡砧
+tile.tinAnvil.slightlyDamaged.name=锡砧（轻微损坏）
+tile.tinAnvil.veryDamaged.name=锡砧（严重损坏）
+
+# D7 原版配置补齐 + 停雨提示
+chat.sim.xiayu=模拟城市：已自动停止下雨。
+config.name.populationLimit=城市人口上限
+config.comment.populationLimit=城市人口上限，0=不限。达到上限后不再自然生成新市民。原版默认 0。
+config.name.lumberArea=伐木采集范围
+config.comment.lumberArea=伐木工/玻璃匠的搜索半径（原版默认 60）。当前移植版无这两个 Job，故仅保留配置。
+config.name.folkTalking=市民上岗语音
+config.comment.folkTalking=市民上岗时是否播放语音（原版默认开）。当前移植版无对应音效资源，故仅保留配置。
+config.name.expensiveRecipes=昂贵配方
+config.comment.expensiveRecipes=是否使用原版的昂贵配方（原版默认关）。原版此项自身未接线，故仅保留配置。
+config.name.materialReminderInterval=缺料提醒间隔
+config.comment.materialReminderInterval=缺料提醒间隔（原版默认 3，<=0 回退 2000）。原版此项自身未接线，故仅保留配置。
+config.name.stopRain=城市自动停雨
+config.comment.stopRain=城市运行时自动停雨（原版默认关）。开启后主世界降雨会被持续压制，每个游戏日提示一次。
+config.name.folkTalkingEnglish=市民姓名用英文（原版字段）
+config.comment.folkTalkingEnglish=原版姓名字段，当前由「市民姓名风格」覆盖，故仅保留配置。
+
+# 原版数据 UI（config/sim-hud.properties useOriginalHud=true）
+container.sim.trhsy3=人口
+container.sim.trhsy4=资金
+container.sim.trhsy5=正在加载模拟城市...
+container.sim.title_days=第%s天
+container.sim.simSun=周日
+container.sim.simMon=周一
+container.sim.simTue=周二
+container.sim.simWed=周三
+container.sim.simThu=周四
+container.sim.simFri=周五
+container.sim.simSat=周六
+container.sim.main_is_old= 年纪大了，感觉不太好……哦不！

@@ -1,0 +1,5 @@
+5x5x3
+A=minecraft:air,0;D=minecraft:planks,0;W=minecraft:cobblestone,0;T=minecraft:torch,0;JOB=工坊
+DDDDDDDDDDDD$DDDDDDDDDDDD
+WWTWWWAAAWTAAAWWAAAWWWWWW
+WWWWWWWWWWWWWWWWWWWWWWWWW

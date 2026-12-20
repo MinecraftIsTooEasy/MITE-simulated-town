@@ -1,0 +1,4 @@
+5x5x2
+A=minecraft:air,0;G=minecraft:dirt,0;F=minecraft:fence,0;T=minecraft:torch,0;JOB=牧场
+GGGGGGGGGGGG$GGGGGGGGGGGG
+FFTFFFAAAFFAAAFFAAAFFFFFF

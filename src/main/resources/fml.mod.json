@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "id": "sim",
+  "version": "${version}",
+  "name": "模拟城市 Simulated Town",
+  "description": "模拟城市：向世界生成市民（Sim-U-Folks），可雇佣他们建造、挖矿、种田、烘焙、改造地形。本模组为 1.12.2 版 Simulated Town 在 MITE 1.6.4 上的还原实现。",
+  "authors": [
+    "Trhsy",
+    "MITE port"
+  ],
+  "contact": {
+    "homepage": "https://trhsy.github.io/"
+  },
+  "license": "CC0-1.0",
+  "icon": "assets/sim/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "preLaunch": [
+      "com.trhsy.sim.SimPreLaunch"
+    ],
+    "main": [
+      "com.trhsy.sim.SimMod"
+    ],
+    "client": [
+      "com.trhsy.sim.SimClient"
+    ],
+    "registry": [
+      "com.trhsy.sim.registry.SimRegistry"
+    ]
+  },
+  "mixins": [
+    "sim.mixins.json"
+  ],
+  "depends": {
+    "fishmodloader": ">=3.4.0",
+    "minecraft": "1.6.4-mite",
+    "java": ">=17",
+    "rusted_iron_core": ">=1.5.0"
+  },
+  "accessWidener": "sim.accesswidener"
+}

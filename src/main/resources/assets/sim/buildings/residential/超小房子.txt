@@ -1,0 +1,6 @@
+3x2x4
+A=minecraft:air,0;C=minecraft:planks,0;D=minecraft:glass,0;AU=Trhsy;DIR=2;DESC=暂无;
+C$CCCC
+C!CCCC
+CACCDC
+C*CCCC

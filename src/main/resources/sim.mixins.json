@@ -1,0 +1,19 @@
+{
+	"required": true,
+	"package": "com.trhsy.sim.mixin",
+	"compatibilityLevel": "JAVA_17",
+	"target": "DEFAULT",
+	"minVersion": "0.8.3",
+	"mixins": [
+		"MinecraftServerMixin",
+		"BiomeDecoratorMixin",
+		"WorldGenMinableMixin",
+		"GuiIngameHudMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}
