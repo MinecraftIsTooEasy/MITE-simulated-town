@@ -278,12 +278,14 @@ public final class SimTerrainFormer {
                     }
                     charge();
                 }
-                w.setBlock(v[0], v[1] + 1, v[2], SAPLING, 0, 3);
-                int r = RANDOM.nextInt(10);
-                if (r == 2) {
-                    w.setBlock(v[0] + 1, v[1] + 1, v[2], RED_FLOWER, 0, 3);
-                } else if (r == 5) {
-                    w.setBlock(v[0] + 1, v[1] + 1, v[2], YELLOW_FLOWER, 0, 3);
+                if (v[1] < 255) {
+                    w.setBlock(v[0], v[1] + 1, v[2], SAPLING, 0, 3);
+                    int r = RANDOM.nextInt(10);
+                    if (r == 2) {
+                        w.setBlock(v[0] + 1, v[1] + 1, v[2], RED_FLOWER, 0, 3);
+                    } else if (r == 5) {
+                        w.setBlock(v[0] + 1, v[1] + 1, v[2], YELLOW_FLOWER, 0, 3);
+                    }
                 }
             }
             case 3 -> {
@@ -411,7 +413,9 @@ public final class SimTerrainFormer {
                 int[] v = job.blocks.get(0);
                 progressStatus(job, v);
                 if (creative) {
-                    w.setBlock(v[0], v[1] - 1, v[2], OBSIDIAN, 0, 3);
+                    if (v[1] > 0) {
+                        w.setBlock(v[0], v[1] - 1, v[2], OBSIDIAN, 0, 3);
+                    }
                 } else {
                     if (!ready(npc, job, now)) {
                         return;
@@ -422,7 +426,9 @@ public final class SimTerrainFormer {
                         return;
                     }
                     charge();
-                    w.setBlock(v[0], v[1] - 1, v[2], OBSIDIAN, 0, 3);
+                    if (v[1] > 0) {
+                        w.setBlock(v[0], v[1] - 1, v[2], OBSIDIAN, 0, 3);
+                    }
                 }
             }
             case 8 -> {
@@ -516,6 +522,11 @@ public final class SimTerrainFormer {
         int layers = oneLayerOnly ? 1 : distanceLimit;
         for (int i = 0; i < layers; i++) {
             int sy = scanDownwards ? cy - i : cy + i;
+            // MITE World.getBlockId 对 y<0 / y>=256 直接返回 AIR(0)：不拦会让 invert=true
+            // 的平整化把整层越界空气当成可挖方块，随后 setBlockToAir 触发 checkChunksExist 刷屏/异常。
+            if (sy < 0 || sy >= 256) {
+                continue;
+            }
             for (int j = 1; j < distanceLimit; j++) {
                 for (int xo = -j; xo <= j; xo++) {
                     for (int zo = -j; zo <= j; zo++) {

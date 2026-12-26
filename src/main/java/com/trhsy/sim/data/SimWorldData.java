@@ -311,19 +311,24 @@ public final class SimWorldData {
             SimMod.LOGGER.warn("[Sim] 存档数据版本 {} 高于本模组支持的 {}，可能出现字段缺失",
                     version, DATA_VERSION);
         }
-        if (!root.hasKey("state")) {
-            // 连 state 段都没有（极老或损坏的存档）：经济按默认值起，不阻断其它数据恢复。
-            SimEconomy.reset();
-            SimMod.LOGGER.warn("[Sim] 存档缺少 state 段，余额按默认值 {} 开始", SimEconomy.money());
-            return;
+        NBTTagCompound state = root.hasKey("state") ? root.getCompoundTag("state") : null;
+        if (state == null) {
+            // 连 state 段都没有（极老或损坏的存档）：运行状态按未启动、余额按默认值起，
+            // **不能 return**——建筑师指派 / 建筑 / 市民 / 建筑任务等独立段落仍须照常恢复。
+            SimData.running = false;
+            SimData.gameMode = SimData.MODE_NOT_STARTED;
+            SimData.gameDay = 0;
+            SimData.dayOfWeek = 0;
+            SimMod.LOGGER.warn("[Sim] 存档缺少 state 段，运行状态按未启动、余额按默认值 {} 开始",
+                    SimEconomy.DEFAULT_MONEY);
+        } else {
+            SimData.running = state.getBoolean("running");
+            // E3：老档无 gamemode 键 → getInteger 返回 0（正常模式），正好兼容"曾以正常模式启动"的旧档；
+            // 若老档 running=false 则保持未启动哨兵，避免显示成"正常模式运行中"。
+            SimData.gameMode = SimData.running ? state.getInteger("gamemode") : SimData.MODE_NOT_STARTED;
+            SimData.gameDay = state.getInteger("gameDay");
+            SimData.dayOfWeek = state.getInteger("dayOfWeek");
         }
-        NBTTagCompound state = root.getCompoundTag("state");
-        SimData.running = state.getBoolean("running");
-        // E3：老档无 gamemode 键 → getInteger 返回 0（正常模式），正好兼容"曾以正常模式启动"的旧档；
-        // 若老档 running=false 则保持未启动哨兵，避免显示成"正常模式运行中"。
-        SimData.gameMode = SimData.running ? state.getInteger("gamemode") : SimData.MODE_NOT_STARTED;
-        SimData.gameDay = state.getInteger("gameDay");
-        SimData.dayOfWeek = state.getInteger("dayOfWeek");
 
         // 经济：优先读 econ 段；老档可能把余额放在 state.money；都没有则用默认值（不会变 0）。
         SimEconomy.fromNbt(root.hasKey("econ") ? root.getCompoundTag("econ") : null, state);

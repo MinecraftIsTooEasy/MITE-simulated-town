@@ -8,6 +8,7 @@ import moddedmite.rustedironcore.network.Packet;
 import moddedmite.rustedironcore.network.PacketByteBuf;
 import net.minecraft.EntityPlayer;
 import net.minecraft.ResourceLocation;
+import net.minecraft.TileEntity;
 import net.minecraft.World;
 
 /**
@@ -62,8 +63,14 @@ public class C2SUpdatePathBox implements Packet {
             return;
         }
         World world = player.worldObj;
-        TileEntityPath te = (TileEntityPath) world.getBlockTileEntity(this.x, this.y, this.z);
-        if (te == null) {
+        // 先核对方块身份再取 TileEntity：客户端伪造坐标指向别的 TileEntity 时，
+        // 直接强转会抛 ClassCastException 打断服务端 tick（与 C2SUpdateWorkBox 同口径）。
+        if (world.getBlock(this.x, this.y, this.z) != com.trhsy.sim.registry.SimBlocks.PATH_BOX) {
+            player.addChatMessage("§c[模拟城市] §f该位置不是路径箱。");
+            return;
+        }
+        TileEntity te0 = world.getBlockTileEntity(this.x, this.y, this.z);
+        if (!(te0 instanceof TileEntityPath te)) {
             player.addChatMessage("§c[模拟城市] §f路径箱数据丢失，请重新放置。");
             return;
         }

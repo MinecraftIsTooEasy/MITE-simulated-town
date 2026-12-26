@@ -10,6 +10,7 @@ import net.minecraft.EntityPlayer;
 import net.minecraft.Minecraft;
 import net.minecraft.ResourceLocation;
 import net.minecraft.ServerPlayer;
+import net.minecraft.TileEntity;
 import net.minecraft.World;
 
 import java.util.ArrayList;
@@ -97,7 +98,8 @@ public class S2COpenPathBoxGui implements Packet {
         if (world == null) {
             return null;
         }
-        TileEntityPath te = (TileEntityPath) world.getBlockTileEntity(x, y, z);
+        TileEntity te0 = world.getBlockTileEntity(x, y, z);
+        TileEntityPath te = te0 instanceof TileEntityPath ? (TileEntityPath) te0 : null;
         List<String> pts = te != null ? new ArrayList<>(te.getPoints()) : new ArrayList<>();
         String worker = te != null ? WorkBoxHelper.workerEntry(te.getWorkerId(), TileEntityPath.TYPE) : null;
         List<String> candidates = te != null ? WorkBoxHelper.candidateEntries(TileEntityPath.TYPE) : new ArrayList<>();
