@@ -210,6 +210,9 @@ public class TileEntityWindmill extends TileEntity implements ISidedInventory {
 
     @Override
     public String getUnlocalizedInvName() {
+        // 原版 func_70005_c_()：有 CustomName 时返回自定义名，否则 tile.windmill.name。
+        // MITE 的 TileEntity 基类已自动读写 CustomName，并通过
+        // getCustomInvNameOrTranslated() 优先返回自定义名，此处保持标准名即可。
         return "tile.windmill.name";
     }
 
@@ -283,7 +286,9 @@ public class TileEntityWindmill extends TileEntity implements ISidedInventory {
         }
         this.burnTime = tag.getShort("BurnTime");
         this.cookTime = tag.getShort("CookTime");
-        this.totalCookTime = COOK_TIME;
+        // 原版 readFromNBT:119 读 CookTimeTotal；旧档缺键或非法值时回落 200
+        int total = tag.hasKey("CookTimeTotal") ? tag.getShort("CookTimeTotal") : COOK_TIME;
+        this.totalCookTime = total > 0 ? total : COOK_TIME;
     }
 
     @Override
@@ -291,6 +296,8 @@ public class TileEntityWindmill extends TileEntity implements ISidedInventory {
         super.writeToNBT(tag);
         tag.setShort("BurnTime", (short) this.burnTime);
         tag.setShort("CookTime", (short) this.cookTime);
+        // 原版 writeToNBT:130 写 CookTimeTotal
+        tag.setShort("CookTimeTotal", (short) this.totalCookTime);
         NBTTagList list = new NBTTagList();
         for (int i = 0; i < this.items.length; i++) {
             if (this.items[i] != null) {
