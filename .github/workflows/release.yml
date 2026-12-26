@@ -4,10 +4,11 @@ permissions:
   contents: write
   issues: write
 
+# 停用 tag 自动发布：改由维护者手动触发，避免每次打 tag 都用自动生成的
+# Release Notes 覆盖手动维护的 release 正文（且原始模板构建配置与本项目
+# 资源名不匹配，自动构建必失败）。需要构建验证时在此页手动 Run workflow。
 on:
-  push:
-    tags:
-      - '*'
+  workflow_dispatch:
 
 jobs:
   build:
