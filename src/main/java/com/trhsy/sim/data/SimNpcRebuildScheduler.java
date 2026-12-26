@@ -39,6 +39,11 @@ public final class SimNpcRebuildScheduler implements ITickListener {
     /** 连续找不到玩家的容忍 tick 数（约 5 秒）；超过则放弃，避免每 tick 空转。 */
     private static int waitTicks = 0;
 
+    /** 补生成连续异常次数：瞬时异常允许下一 tick 重试，超过上限才放弃，避免刷屏。 */
+    private static int rebuildErrors = 0;
+
+    private static final int MAX_REBUILD_ERRORS = 5;
+
     /**
      * 是否因"等待玩家超时"而放弃过。
      *
@@ -55,6 +60,7 @@ public final class SimNpcRebuildScheduler implements ITickListener {
         done = false;
         dataLoaded = false;
         waitTicks = 0;
+        rebuildErrors = 0;
         gaveUp = false;
         lastServer = null;
     }
@@ -70,6 +76,7 @@ public final class SimNpcRebuildScheduler implements ITickListener {
         gaveUp = false;
         done = false;
         waitTicks = 0;
+        rebuildErrors = 0;
         SimMod.LOGGER.info("[Sim] 玩家登录：重新安排市民补生成");
     }
 
@@ -89,23 +96,26 @@ public final class SimNpcRebuildScheduler implements ITickListener {
             done = false;
             dataLoaded = false;
             waitTicks = 0;
+            rebuildErrors = 0;
             gaveUp = false;
         }
 
         // 城市数据载入（不依赖玩家坐标，世界可用即读）。此前 SimWorldData.load 全项目零调用 →
         // city.dat 写了从不读 → 每次重进游戏都要重新用卷轴开启玩法。现在随新生命周期先行载入。
         if (!dataLoaded) {
-            dataLoaded = true;
-            boolean hasSave = false;
             try {
-                hasSave = SimWorldData.getDataFile(world).exists();
+                boolean hasSave = SimWorldData.getDataFile(world).exists();
                 SimWorldData.load(world);
+                if (!hasSave) {
+                    // 确实没有 city.dat → 清掉上一世界残留的静态态，避免串档。
+                    SimWorldData.resetAll();
+                }
+                dataLoaded = true;
             } catch (Throwable t) {
+                // 载入异常不置 dataLoaded、也不按"无存档"重置，下一 tick 可重试；
+                // load 内部已自行 catch 并返回 false（损坏存档按保留当前数据处理）。
                 SimMod.LOGGER.warn("[Sim] 城市数据载入异常（保留当前数据，不重置）", t);
-            }
-            if (!hasSave) {
-                // 确实没有 city.dat → 清掉上一世界残留的静态态，避免串档。
-                SimWorldData.resetAll();
+                return;
             }
             // 服务端加载自检：一条日志就能判读玩法是否就绪，不必靠猜。
             SimMod.LOGGER.info("[Sim] 服务端城市数据就绪：玩法={} 模式={} 蓝图={} 市民={} 建筑={}",
@@ -134,7 +144,6 @@ public final class SimNpcRebuildScheduler implements ITickListener {
             }
             return;
         }
-        done = true;
         Entity player = (Entity) world.playerEntities.get(0);
         int spawned = 0;
         try {
@@ -143,8 +152,17 @@ public final class SimNpcRebuildScheduler implements ITickListener {
             // 否则同一市民会出现"持久化实体 + 补生实体"双实体）。
             SimWorldData.bindLoadedNpcs(world);
             spawned = SimWorldData.rebuildMissingNpcs(world, player.posX, player.posY, player.posZ);
+            rebuildErrors = 0;
+            done = true;
         } catch (Throwable t) {
-            SimMod.LOGGER.warn("[Sim] 市民补生成异常（不影响游戏）", t);
+            // 仅在补生成真正成功后才置 done：瞬时异常允许下一 tick 重试，
+            // 连续失败达到上限才放弃，避免每 tick 刷 WARN。
+            if (++rebuildErrors >= MAX_REBUILD_ERRORS) {
+                done = true;
+                SimMod.LOGGER.warn("[Sim] 市民补生成连续异常 {} 次，放弃本轮补生成", rebuildErrors, t);
+            } else {
+                SimMod.LOGGER.warn("[Sim] 市民补生成异常（第 {} 次，下一 tick 重试）", rebuildErrors, t);
+            }
             return;
         }
         SimMod.LOGGER.info("[Sim] 市民补生成完成：在玩家 ({},{},{}) 周围补出 {} 个实体",

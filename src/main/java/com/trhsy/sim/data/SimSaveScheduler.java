@@ -21,7 +21,7 @@ import net.minecraft.server.MinecraftServer;
  *   <li>数据写入 {@code <世界目录>/sim/backup/} 下的带时间戳备份</li>
  * </ol>
  *
- * <p>世界卸载 / 服务器停止时的完整落盘由 {@code SimEventRIC} 挂 {@code Handlers.WorldLoad} 完成，
+ * <p>世界卸载 / 服务器停止时的完整落盘由 {@code mixin/MinecraftServerMixin#stopServer} 完成，
  * 本类只负责周期性的备份。
  *
  * <p>钩子用 RIC 的 {@link ITickListener#onServerTick(MinecraftServer)}，

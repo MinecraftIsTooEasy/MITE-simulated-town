@@ -27,8 +27,9 @@ import java.util.Random;
  *       {@code this.age = this.race.maturity}（<b>直接成年</b>），创建实体、落在玩家附近安全位置、
  *       广播「XXX 刚刚进入该地区。」（{@code zh_cn.lang:252 container.sim.folk_data_just}）、存档并登记。</li>
  *   <li>{@code npcCode/race/RaceHuman.java:11} / {@code RaceOrc.java:11}：{@code maturity = 18}；
- *       RaceElf / RaceDarkElf 为 26。移植树无种族系统，{@code NpcData.onMinute()} 已统一用
- *       {@code age >= 18} 判定成年，故本类取 18 与之对齐。</li>
+ *       RaceElf / RaceDarkElf 为 26。主树已实现 {@link SimRace} 四族，
+ *       实际成年判定走 {@code NpcData.getMaturityAge()}；本类 {@link #ADULT_AGE} 仅作人族基准常量
+ *       （由 {@code SimNpcText.MATURITY_AGE} 引用），新市民出生直接按 {@code data.getMaturityAge()} 成年。</li>
  * </ul>
  *
  * <h3>为什么不会无限刷人</h3>
@@ -54,9 +55,10 @@ public final class SimPopulationGrowth {
     public static final int ADULT_AGE = 18;
 
     /**
-     * 寿命阈值：原版按种族 {@code Race.lifespan} 判定（人类/兽人 110、精灵/暗精灵 250），
-     * 见 {@code SimmodeStart.java:363/440/717}。主树无种族系统，统一取人类 110。
-     * 达到后每个日界有 1/10 概率寿终（原版 {@code new Random().nextInt(10) == 5}）。
+     * 人族寿命基准：原版按种族 {@code Race.lifespan} 判定（人类/兽人 110、精灵/暗精灵 250），
+     * 见 {@code SimmodeStart.java:363/440/717}。主树已实现 {@link SimRace}，
+     * 实际寿终判定走 {@code NpcData.getLifespanAge()}（见 {@code SimNpcLifecycle.onNewDay}），
+     * 本常量仅留作人族基准口径记录、不再参与运行期判定。
      */
     public static final int LIFESPAN_AGE = 110;
 
