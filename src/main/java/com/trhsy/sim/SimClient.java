@@ -27,9 +27,11 @@ public class SimClient implements ClientModInitializer {
             SimMod.LOGGER.warn("[Sim] 未检测到 ManyLib，配置菜单不可用，将使用默认配置值");
         }
         SimClientEvent.register();
+        // 按键绑定（原版 KeyboardManager 的 H 键空壳，经 RIC Keybinding/Tick 钩子接入）
+        com.trhsy.sim.key.KeyboardManager.init();
         // 蓝图清单（客户端也要有：蓝图选择界面需要名称/尺寸/费用）
         BlueprintRegistry.ensureLoaded();
-        // P1 起：按键绑定、HUD（原版 GuiHud）、图标与模型注册
+        // HUD（原版 GuiHud）、图标与模型注册
 
         // 2026-10-06 诊断：用户反馈创造模式物品栏 / 物品提示里大量英文方块名。
         // 静态推理查不出根因（lang 键与 setUnlocalizedName 都对得上），故直接实测。
