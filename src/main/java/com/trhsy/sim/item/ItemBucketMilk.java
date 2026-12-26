@@ -1,10 +1,14 @@
 package com.trhsy.sim.item;
 
+import com.trhsy.sim.SimMod;
 import com.trhsy.sim.creativetab.SimCreativeTabs;
+import com.trhsy.sim.network.SimNetwork;
+import com.trhsy.sim.network.packets.C2SPourMilk;
 import com.trhsy.sim.registry.SimBlocks;
 import java.util.List;
 import net.minecraft.Block;
 import net.minecraft.EntityPlayer;
+import net.minecraft.GuiScreen;
 import net.minecraft.ItemBucket;
 import net.minecraft.ItemStack;
 import net.minecraft.ItemVessel;
@@ -31,6 +35,20 @@ public class ItemBucketMilk extends ItemBucket {
     @Override
     public Block getBlockForContents() {
         return SimBlocks.MILK;
+    }
+
+    /**
+     * 与 MITE 原生奶桶一致：客户端按住 Ctrl + 右键时发 {@link C2SPourMilk} 请求倒出牛奶，
+     * 由服务端权威放源块与换空桶；不按 Ctrl 时保持 {@link ItemBucket} 原生行为。
+     */
+    @Override
+    public boolean onItemRightClick(EntityPlayer player, float partialTick, boolean flag) {
+        if (player != null && !player.onServer() && GuiScreen.isCtrlKeyDown()) {
+            SimMod.LOGGER.info("[Sim][PourMilk] client ctrl+right-click fired (sim:bucket_milk)");
+            SimNetwork.sendToServer(new C2SPourMilk());
+            return true;
+        }
+        return super.onItemRightClick(player, partialTick, flag);
     }
 
     @Override

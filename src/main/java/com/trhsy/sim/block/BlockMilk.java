@@ -19,7 +19,10 @@ import net.minecraft.World;
  * 上下表面 {@code sim:fluid/milk_still}、侧面 {@code sim:fluid/milk_flow}。
  * 桶放置 {@code meta=0} 为源块，1..7 为水平衰减，与 MITE 原生水/熔岩编码一致；
  * 调度间隔固定 10 tick（原版牛奶粘度 2000 为水 1000 的两倍，MITE 水 5 tick → 牛奶 10 tick），
- * 刻意不调用 {@link BlockFluid#tickRate(World)}（该函数对 {@code Material.milk} 返回 0，会导致每 tick 调度）。</p>
+ * 刻意不调用 {@link BlockFluid#tickRate(World)}（该函数对 {@code Material.milk} 返回 0，会导致每 tick 调度）。
+ * 向下流与调度均限定世界高度 {@code 0 <= y < 256}（对齐原版 {@code BlockFluidBase} 的 y&gt;0 保护），
+ * 防止牛奶在 y=0 漏到负 y 并调度非法 tick，导致 {@code WorldServer.tickUpdates} 刷
+ * {@code checkChunksExist: got here}。</p>
  */
 public class BlockMilk extends BlockFluid {
 
@@ -71,7 +74,7 @@ public class BlockMilk extends BlockFluid {
 
     @Override
     public boolean updateTick(World world, int x, int y, int z, Random rand) {
-        if (world.getBlock(x, y, z) != this) {
+        if (y < 0 || y >= 256 || world.getBlock(x, y, z) != this) {
             return false;
         }
         int decay = this.getEffectiveFlowDecay(world, x, y, z); // 0=源，1..7=衰减，-1=非牛奶
@@ -80,7 +83,8 @@ public class BlockMilk extends BlockFluid {
         }
 
         // 1) 优先向下流：源块向下复制源（同原版瀑布），流动块向下移动避免复制。
-        if (this.canDisplace(world, x, y - 1, z, 0)) {
+        // y > 0 保护对齐原版 BlockFluidBase，避免牛奶流进 y<0 并调度非法方块 tick。
+        if (y > 0 && this.canDisplace(world, x, y - 1, z, 0)) {
             if (decay == 0) {
                 world.setBlock(x, y - 1, z, this.blockID, 0, 3);
             } else {
@@ -131,6 +135,9 @@ public class BlockMilk extends BlockFluid {
 
     /** 目标格能否被指定衰减值的牛奶占据（空气、可被冲走的非固体非液体、或更薄的牛奶）。 */
     private boolean canDisplace(World world, int x, int y, int z, int incomingDecay) {
+        if (y < 0 || y >= 256) {
+            return false;
+        }
         int id = world.getBlockId(x, y, z);
         if (id == 0) {
             return true;
@@ -143,6 +150,9 @@ public class BlockMilk extends BlockFluid {
     }
 
     private void schedule(World world, int x, int y, int z) {
+        if (y < 0 || y >= 256) {
+            return;
+        }
         world.scheduleBlockUpdate(x, y, z, this.blockID, FLOW_TICK);
     }
 }

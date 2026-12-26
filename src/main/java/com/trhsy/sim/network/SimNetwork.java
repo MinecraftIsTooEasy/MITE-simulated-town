@@ -16,6 +16,7 @@ import com.trhsy.sim.network.packets.C2SBankAtm;
 import com.trhsy.sim.network.packets.C2SMerchantBuy;
 import com.trhsy.sim.network.packets.C2SMerchantSell;
 import com.trhsy.sim.network.packets.C2SStallTrade;
+import com.trhsy.sim.network.packets.C2SPourMilk;
 import com.trhsy.sim.network.packets.S2COpenStallGui;
 import com.trhsy.sim.network.packets.S2CSimConfigSync;
 import com.trhsy.sim.network.packets.S2COpenWindmillGui;
@@ -108,6 +109,8 @@ public final class SimNetwork {
     public static final ResourceLocation REQUEST_TERRAIN_GUI = new ResourceLocation("sim", "request_terrain_gui");
     /** C2S：指派在岗工人执行指定地形规划（原版 PacketSendTerrainType）。 */
     public static final ResourceLocation TERRAIN_FORM = new ResourceLocation("sim", "terrain_form");
+    /** C2S：Ctrl+右键奶桶（MITE 原生 / sim:bucket_milk），倒出液体牛奶源块。 */
+    public static final ResourceLocation POUR_MILK = new ResourceLocation("sim", "pour_milk");
 
     private SimNetwork() {
     }
@@ -147,6 +150,7 @@ public final class SimNetwork {
         PacketReader.registerServerPacketReader(WINDMILL_TRANSFER, C2SWindmillTransfer::new);
         PacketReader.registerServerPacketReader(REQUEST_TERRAIN_GUI, C2SOpenTerrainGui::new);
         PacketReader.registerServerPacketReader(TERRAIN_FORM, C2STerrainForm::new);
+        PacketReader.registerServerPacketReader(POUR_MILK, C2SPourMilk::new);
         SimMod.LOGGER.info("[Sim] 网络通道已注册");
     }
 

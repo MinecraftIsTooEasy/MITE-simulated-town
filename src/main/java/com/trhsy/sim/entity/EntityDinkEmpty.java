@@ -1,5 +1,6 @@
 package com.trhsy.sim.entity;
 
+import com.trhsy.sim.item.SimItems;
 import java.util.Random;
 import net.minecraft.Damage;
 import net.minecraft.DamageSource;
@@ -7,6 +8,7 @@ import net.minecraft.Entity;
 import net.minecraft.EntityLivingBase;
 import net.minecraft.EntityThrowable;
 import net.minecraft.EnumParticle;
+import net.minecraft.Item;
 import net.minecraft.RaycastCollision;
 import net.minecraft.World;
 
@@ -33,6 +35,16 @@ public class EntityDinkEmpty extends EntityThrowable {
     @Override
     protected float getGravityVelocity() {
         return 0.07F;
+    }
+
+    /**
+     * MITE 的 {@link EntityThrowable#getItemStack()} 固定 {@code new ItemStack(getModelItem())}，
+     * 而 {@code Entity.getModelItem()} 默认返回 null；命中实体时 {@code DamageSource.getItemAttackedWith}
+     * 会调用前者导致服务端 NPE。与 {@code EntitySnowball} 一致，覆写为对应的空酒瓶物品。
+     */
+    @Override
+    public Item getModelItem() {
+        return SimItems.DRINK_EMPTY;
     }
 
     @Override

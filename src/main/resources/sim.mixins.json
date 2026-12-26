@@ -12,7 +12,9 @@
 		"ItemBucketMixin"
 	],
 	"client": [
-		"EntityRendererMixin"
+		"EntityRendererMixin",
+		"BlockFluidMixin",
+		"ItemBucketMilkMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
