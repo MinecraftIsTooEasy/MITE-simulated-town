@@ -1,11 +1,14 @@
 package com.trhsy.sim.client.gui;
 
+import net.minecraft.I18n;
 import com.trhsy.sim.building.Blueprint;
 import com.trhsy.sim.building.BlueprintRegistry;
 import com.trhsy.sim.building.BuildJob;
 import com.trhsy.sim.building.BuildingPlacer;
+import com.trhsy.sim.client.SimBlueprintPreview;
 import com.trhsy.sim.network.SimNetwork;
 import com.trhsy.sim.network.packets.C2SBuildBlueprint;
+import com.trhsy.sim.network.packets.C2SSetConstructorArchitect;
 import net.minecraft.GuiButton;
 import net.minecraft.GuiScreen;
 import net.minecraft.GuiTextField;
@@ -39,11 +42,12 @@ import java.util.Map;
  *   <li><b>材料需求页</b>：左侧材料清单，右侧建筑师 / 费用 / 占地 / 锚点，底部"建造"。</li>
  * </ul>
  *
- * <p><b>与原版的差异</b>：①原版把"雇佣建筑师"存进建筑箱 TileEntity（关掉界面再开还在）；
- * 本模组建筑盒没有对应字段，N3 补齐改用<b>客户端静态缓存</b>（key=控制箱坐标，value=建筑师 uuid），
- * 同一个游戏会话内关掉再开仍保留上次选择，但重进游戏后缓存清空（客户端无 TileEntity NBT，
- * 跨会话持久化需要服务端存档字段，超出本 GUI 范围）；②原版有 3D 预览页与整地（Terraform），
- * 本实现暂未做预览渲染，材料页合并了原版预览页的信息（尺寸 / 费用 / 坐标）。</p>
+ * <p><b>与原版的差异</b>：①原版把"雇佣建筑师"记在控制箱上；本模组建筑盒没有对应 TileEntity，
+ * N3 补齐改为服务端 {@code city.dat} 的 {@code constructorArchitects} 段（按控制箱坐标存建筑师 uuid），
+ * 通过 {@code S2COpenBlueprintGui} 下发、{@code C2SSetConstructorArchitect} 回写，关界面 / 重进游戏均保留；
+ * 客户端静态缓存仅作 dev 界面与老包回退；②原版预览页（点击 Preview 关 GUI 在世界里画红色占地框）
+ * 已按 {@link com.trhsy.sim.client.SimBlueprintPreview} + {@code EntityRendererMixin} 补齐；
+ * 原版整地入口在本实现中由控制箱「地形规划」按钮替代。</p>
  *
  * <p>1.6.4 GUI 体系：继承 {@link GuiScreen}，按钮 {@link GuiButton}，文本用 {@code drawCenteredString}/{@code drawString}。</p>
  */
@@ -94,6 +98,8 @@ public class GuiBlueprintList extends GuiScreen {
 
     /** 建筑师候选，条目格式 {@code uuid|姓名|熟练度}，服务端随开界面下发。 */
     private final List<String> builders;
+    /** 服务端存档里该建筑盒上次指派的建筑师 UUID（N3）。 */
+    private final String savedBuilderUuid;
 
     private int page = PAGE_HOME;
 
@@ -105,6 +111,8 @@ public class GuiBlueprintList extends GuiScreen {
     private Blueprint selected;
     private int builderIndex = -1;
     private int matPage = 0;
+    /** 指派建筑师页的页码（超出一屏时翻页，避免后面的市民选不到）。 */
+    private int hirePage = 0;
     /** 当前蓝图需要的材料，进材料页时算一次缓存。 */
     private List<BuildingPlacer.Need> needs = new ArrayList<BuildingPlacer.Need>();
 
@@ -125,13 +133,50 @@ public class GuiBlueprintList extends GuiScreen {
     }
 
     public GuiBlueprintList(int boxX, int boxY, int boxZ, List<String> builders, boolean dev) {
+        this(boxX, boxY, boxZ, builders, dev, null);
+    }
+
+    public GuiBlueprintList(int boxX, int boxY, int boxZ, List<String> builders,
+                            boolean dev, String savedBuilderUuid) {
         this.boxX = boxX;
         this.boxY = boxY;
         this.boxZ = boxZ;
         this.builders = builders == null ? new ArrayList<String>() : builders;
         this.dev = dev;
+        this.savedBuilderUuid = savedBuilderUuid;
         // N3：先恢复上次为这个控制箱选的建筑师（按 uuid 匹配）；没缓存才默认选熟练度最高者
         this.builderIndex = restoreBuilderIndex();
+        // U1：原版再次右键同一个建筑盒时恢复预览前选中的蓝图并清掉占地框
+        // （GuiBlockConstructorBlock.java:76-87）。
+        restorePreview();
+    }
+
+    /** 若本建筑盒有待恢复的预览选择，则恢复蓝图/建筑师并停在材料页，随后清预览状态。 */
+    private void restorePreview() {
+        if (!SimBlueprintPreview.matches(this.boxX, this.boxY, this.boxZ)) {
+            return;
+        }
+        int idx = SimBlueprintPreview.savedBlueprintIndex;
+        List<Blueprint> all = BlueprintRegistry.all();
+        if (idx >= 0 && idx < all.size()) {
+            this.selected = all.get(idx);
+            this.matPage = 0;
+            this.needs = BuildingPlacer.remainingNeeds(this.selected, 0);
+            this.page = PAGE_REQUIRE;
+            if (SimBlueprintPreview.savedBuilderUuid != null
+                    && !SimBlueprintPreview.savedBuilderUuid.isEmpty()) {
+                for (int i = 0; i < this.builders.size(); i++) {
+                    String entry = this.builders.get(i);
+                    int cut = entry.indexOf('|');
+                    String uuid = cut >= 0 ? entry.substring(0, cut) : entry;
+                    if (SimBlueprintPreview.savedBuilderUuid.equals(uuid)) {
+                        this.builderIndex = i;
+                        break;
+                    }
+                }
+            }
+        }
+        SimBlueprintPreview.clear();
     }
 
     /** N3：按缓存的 uuid 在当前候选里找回 index（-1=不指派）。 */
@@ -139,7 +184,10 @@ public class GuiBlueprintList extends GuiScreen {
         if (this.builders.isEmpty()) {
             return -1;
         }
-        String cached = BUILDER_CACHE.get(builderCacheKey(this.boxX, this.boxY, this.boxZ));
+        // 优先用服务端 city.dat 持久化的建筑师；dev / 老客户端包回退到会话缓存
+        String cached = this.savedBuilderUuid != null
+                ? this.savedBuilderUuid
+                : BUILDER_CACHE.get(builderCacheKey(this.boxX, this.boxY, this.boxZ));
         if (cached != null) {
             for (int i = 0; i < this.builders.size(); i++) {
                 String entry = this.builders.get(i);
@@ -165,6 +213,12 @@ public class GuiBlueprintList extends GuiScreen {
             uuid = cut >= 0 ? entry.substring(0, cut) : entry;
         }
         BUILDER_CACHE.put(builderCacheKey(this.boxX, this.boxY, this.boxZ), uuid);
+        // N3：同步给服务端落盘 city.dat（原版 PacketHireFolk 记在控制箱上），
+        // dev 免耗建造界面不写正式存档的建筑师指派。
+        if (!this.dev) {
+            SimNetwork.sendToServer(new C2SSetConstructorArchitect(
+                    this.boxX, this.boxY, this.boxZ, uuid));
+        }
     }
 
     // ---------------------------------------------------------------- initGui
@@ -200,6 +254,9 @@ public class GuiBlueprintList extends GuiScreen {
         // （即 setFocused(true)）：搜索框默认聚焦，打开就能直接打字。
         if (newPage == PAGE_LIST) {
             this.searchFocused = true;
+        }
+        if (newPage == PAGE_HIRE) {
+            this.hirePage = 0;
         }
         this.initGui();
     }
@@ -240,7 +297,7 @@ public class GuiBlueprintList extends GuiScreen {
             this.buttonList.add(new GuiButton(200 + i, slots[i][0], slots[i][1], 100, 20,
                     label + " §8" + count));
         }
-        this.buttonList.add(new GuiButton(1, 52, 12, 50, 20, "返回"));
+        this.buttonList.add(new GuiButton(1, 52, 12, 50, 20, I18n.getString("container.sim.sim_gui_BC_Go_Back")));
     }
 
     // ---------------------------------------------------------------- 页面 2：列表
@@ -309,7 +366,7 @@ public class GuiBlueprintList extends GuiScreen {
             listOffset = 0;
         }
 
-        this.buttonList.add(new GuiButton(1, 52, 12, 50, 20, "返回"));
+        this.buttonList.add(new GuiButton(1, 52, 12, 50, 20, I18n.getString("container.sim.sim_gui_BC_Go_Back")));
 
         // 卡片：名字按钮 + 下面 3 行文字（尺寸 / 费用 / 作者），与原版 4 行信息一致
         int cols = cols();
@@ -358,8 +415,9 @@ public class GuiBlueprintList extends GuiScreen {
             this.buttonList.add(new GuiButton(400, this.width / 2 - 50, bottom, 40, 20, "‹"));
             this.buttonList.add(new GuiButton(401, this.width / 2 - 10, bottom, 40, 20, "›"));
         }
-        // 原版 page 12：Go Back(g/2-150) / Build it(g/2+50)
-        this.buttonList.add(new GuiButton(1, this.width / 2 - 150, bottom, 100, 20, "返回"));
+        // 原版 page 11/12：Go Back(g/2-150) / Preview(g/2-50) / Build it(g/2+50)
+        this.buttonList.add(new GuiButton(1, this.width / 2 - 150, bottom, 100, 20, I18n.getString("container.sim.sim_gui_BC_Go_Back")));
+        this.buttonList.add(new GuiButton(302, this.width / 2 - 50, bottom, 100, 20, I18n.getString("container.sim.sim_gui_BC_Preview")));
         this.buttonList.add(new GuiButton(300, this.width / 2 + 50, bottom, 100, 20, "§a建造"));
         // 换建筑师（不回到主页，直接在本页循环）
         if (!this.builders.isEmpty()) {
@@ -369,25 +427,49 @@ public class GuiBlueprintList extends GuiScreen {
 
     // ---------------------------------------------------------------- 页面 4：雇佣市民
 
+    /** 指派页每屏列数 / 行数（110×20 网格，起点 (10,80)，底部留 50 净空）。 */
+    private int hireCols() {
+        return Math.max(1, (this.width - 10) / 110);
+    }
+
+    private int hireRowsPerPage() {
+        return Math.max(1, (this.height - 130) / 20);
+    }
+
+    /** 每页最多显示的候选数（上限 90，保证按钮 id 500..589 不与翻页/取消指派冲突）。 */
+    private int hirePerPage() {
+        return Math.min(90, hireCols() * hireRowsPerPage());
+    }
+
+    private int hirePages() {
+        int per = hirePerPage();
+        return Math.max(1, (this.builders.size() + per - 1) / per);
+    }
+
     @SuppressWarnings("unchecked")
     private void initHire() {
-        // 原版 page 2：失业市民名字 110×20 网格，起点 (10,80)
-        int x = 10;
-        int y = 80;
-        for (int i = 0; i < this.builders.size(); i++) {
+        if (this.hirePage >= hirePages()) {
+            this.hirePage = hirePages() - 1;
+        }
+        if (this.hirePage < 0) {
+            this.hirePage = 0;
+        }
+        // 原版 page 2：失业市民名字 110×20 网格，起点 (10,80)；超出一屏时翻页
+        int start = this.hirePage * hirePerPage();
+        int cols = hireCols();
+        int shown = 0;
+        for (int i = start; i < this.builders.size() && shown < hirePerPage(); i++, shown++) {
             String name = nameOf(this.builders.get(i));
             String label = (i == this.builderIndex ? "§e▶ " : "") + name;
-            this.buttonList.add(new GuiButton(500 + i, x, y, 110, 20, label));
-            x += 110;
-            if (x + 110 > this.width) {
-                x = 10;
-                y += 20;
-            }
-            if (y + 20 > this.height - 50) {
-                break;
-            }
+            int col = shown % cols;
+            int row = shown / cols;
+            this.buttonList.add(new GuiButton(500 + shown, 10 + col * 110, 80 + row * 20, 110, 20, label));
         }
-        this.buttonList.add(new GuiButton(599, this.width / 2 - 150, this.height - 25, 130, 20, "取消指派"));
+        if (hirePages() > 1) {
+            this.buttonList.add(new GuiButton(496, 10, 54, 40, 20, "‹"));
+            this.buttonList.add(new GuiButton(497, 54, 54, 40, 20, "›"));
+        }
+        this.buttonList.add(new GuiButton(498, this.width / 2 - 150, this.height - 25, 130, 20, "取消指派"));
         this.buttonList.add(new GuiButton(1, this.width / 2 + 20, this.height - 25, 130, 20, "确定"));
     }
 
@@ -444,7 +526,7 @@ public class GuiBlueprintList extends GuiScreen {
     }
 
     private void drawCategory() {
-        drawHeader("选择建筑", "§7先选建筑种类");
+        drawHeader(I18n.getString("container.sim.sim_gui_BC_Choose_building"), "§7先选建筑种类");
         this.drawCenteredString(this.fontRenderer, "§8建筑分类（括号内为该类蓝图数量）", this.width / 2, this.height - 34, 0x888888);
     }
 
@@ -565,6 +647,10 @@ public class GuiBlueprintList extends GuiScreen {
         drawHeader("指派建筑师", "§7选择一名市民负责这栋建筑");
         if (this.builders.isEmpty()) {
             this.drawCenteredString(this.fontRenderer, "§c暂无可用市民", this.width / 2, 110, 0xFF5555);
+        } else if (hirePages() > 1) {
+            this.drawString(this.fontRenderer,
+                    "§7第 " + (this.hirePage + 1) + " / " + hirePages() + " 页（共 " + this.builders.size() + " 名）",
+                    102, 60, 0xAAAAAA);
         }
         this.drawCenteredString(this.fontRenderer, "§8熟练度越高，每次放置的方块越多（Lv 越高单 tick 越快）",
                 this.width / 2, this.height - 40, 0x888888);
@@ -691,20 +777,34 @@ public class GuiBlueprintList extends GuiScreen {
             cycleBuilder();
             return;
         }
+        if (id == 302 && this.selected != null) {
+            // 原版 GuiBlockConstructorBlock:599-603：记下占地两角、关闭 GUI，在世界里画红色线框。
+            int global = BlueprintRegistry.all().indexOf(this.selected);
+            int dir = (this.mc.thePlayer != null)
+                    ? BuildingPlacer.playerFacing(this.mc.thePlayer) : 0;
+            SimBlueprintPreview.start(this.boxX, this.boxY, this.boxZ, dir,
+                    this.selected, global, currentBuilderUuid(), this.page);
+            this.mc.displayGuiScreen(null);
+            return;
+        }
         if (id == 300 && this.selected != null) {
             int global = BlueprintRegistry.all().indexOf(this.selected);
             if (global >= 0) {
-                String builderUuid = "";
-                if (builderIndex >= 0 && builderIndex < builders.size()) {
-                    String entry = builders.get(builderIndex);
-                    int cut = entry.indexOf('|');
-                    builderUuid = cut >= 0 ? entry.substring(0, cut) : entry;
-                }
                 SimNetwork.sendToServer(new C2SBuildBlueprint(
-                        this.boxX, this.boxY, this.boxZ, global, builderUuid, this.dev));
+                        this.boxX, this.boxY, this.boxZ, global, currentBuilderUuid(), this.dev));
                 this.mc.displayGuiScreen(null);
             }
         }
+    }
+
+    /** 当前选中的建筑师 UUID（空串 = 不指派）。 */
+    private String currentBuilderUuid() {
+        if (builderIndex >= 0 && builderIndex < builders.size()) {
+            String entry = builders.get(builderIndex);
+            int cut = entry.indexOf('|');
+            return cut >= 0 ? entry.substring(0, cut) : entry;
+        }
+        return "";
     }
 
     private void handleHire(int id) {
@@ -712,14 +812,28 @@ public class GuiBlueprintList extends GuiScreen {
             switchTo(PAGE_HOME);
             return;
         }
-        if (id == 599) {
+        if (id == 498) {
             this.builderIndex = -1;
             saveBuilderIndex();
             switchTo(PAGE_HOME);
             return;
         }
-        int idx = id - 500;
-        if (idx >= 0 && idx < this.builders.size()) {
+        if (id == 496) {
+            if (this.hirePage > 0) {
+                this.hirePage--;
+                this.initGui();
+            }
+            return;
+        }
+        if (id == 497) {
+            if (this.hirePage + 1 < hirePages()) {
+                this.hirePage++;
+                this.initGui();
+            }
+            return;
+        }
+        int idx = this.hirePage * hirePerPage() + (id - 500);
+        if (id >= 500 && idx >= 0 && idx < this.builders.size()) {
             this.builderIndex = idx;
             saveBuilderIndex();
             switchTo(PAGE_HOME);

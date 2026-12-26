@@ -54,17 +54,24 @@ public class SimEvent {
         com.trhsy.sim.recipe.SimRecipes.register(event);
     }
 
-    /** 音效注册。 */
+    /** 音效注册：搬运原版 144 个有 ogg 资源的音效（对齐 {@code SoundRegistry.registerSounds}）。 */
     @Subscribe
     public void onSoundsRegister(SoundsRegisterEvent event) {
-        // P1 后续：音效（用 ResourceLocation 标识）
+        int n = 0;
+        for (String name : com.trhsy.sim.audio.SimSounds.ALL) {
+            event.register(name);
+            n++;
+        }
+        SimMod.LOGGER.info("[Sim] 已注册 {} 个模拟城市音效", n);
     }
 
     /** 实体注册。 */
     @Subscribe
     public void onEntityRegister(EntityRegisterEvent event) {
         event.register(EntityNpc.class, SimMod.MOD_ID, "npc", IdUtil.getNextEntityID());
-        SimMod.LOGGER.info("[Sim] 已注册市民实体 EntityNpc");
+        event.register(com.trhsy.sim.entity.EntityConBox.class, SimMod.MOD_ID, "conbox", IdUtil.getNextEntityID());
+        event.register(com.trhsy.sim.entity.EntityDinkEmpty.class, SimMod.MOD_ID, "dinkEmpty", IdUtil.getNextEntityID());
+        SimMod.LOGGER.info("[Sim] 已注册市民实体 EntityNpc、悬浮构建箱 EntityConBox 与空酒瓶投掷物 EntityDinkEmpty");
     }
 
     /** 实体渲染器注册。 */
@@ -81,7 +88,8 @@ public class SimEvent {
         event.register(TileEntityPath.class, "SimPathBox");
         event.register(TileEntityFarm.class, "SimFarmingBox");
         event.register(TileEntityMine.class, "SimMiningBox");
-        SimMod.LOGGER.info("[Sim] 已注册 3 个工作箱 TileEntity");
+        event.register(com.trhsy.sim.tileentity.TileEntityWindmill.class, "SimWindmill");
+        SimMod.LOGGER.info("[Sim] 已注册 3 个工作箱 TileEntity 与风车 TileEntity");
     }
 
     /** TileEntity 渲染器注册。 */
@@ -109,6 +117,9 @@ public class SimEvent {
         if (player != null && player.worldObj != null && !player.worldObj.isRemote) {
             com.trhsy.sim.network.SimNetwork.sendToClient(player,
                     com.trhsy.sim.network.packets.S2CHudState.capture(player.dimension));
+            // 原版 SimConfigSync.playerLoggedIn：登录即下发服务端 Gameplay + Nameplay 配置
+            com.trhsy.sim.network.SimNetwork.sendToClient(player,
+                    com.trhsy.sim.network.packets.S2CSimConfigSync.fromServer());
         }
         if (player == null || SimData.running) {
             return;

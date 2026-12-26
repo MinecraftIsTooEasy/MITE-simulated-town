@@ -3,6 +3,7 @@ package com.trhsy.sim.network.packets;
 import com.trhsy.sim.SimMod;
 import com.trhsy.sim.network.SimNetwork;
 import com.trhsy.sim.tileentity.TileEntityPath;
+import com.trhsy.sim.tileentity.WorkBoxHelper;
 import moddedmite.rustedironcore.network.Packet;
 import moddedmite.rustedironcore.network.PacketByteBuf;
 import net.minecraft.EntityPlayer;
@@ -72,9 +73,15 @@ public class C2SUpdatePathBox implements Packet {
             int px = (int) Math.floor(player.posX);
             int py = (int) Math.floor(player.posY);
             int pz = (int) Math.floor(player.posZ);
+            // 原版 GuiPathBox：快递点附近 5 格内必须至少有一个箱子（Markers6）
+            if (WorkBoxHelper.findClosestInventories(world, px, py, pz, 5).isEmpty()) {
+                player.addChatMessage("§c[模拟城市] §f错误：将至少一个箱子靠近标记。");
+                return;
+            }
             if (!te.addPoint(nm, px, py, pz)) {
-                player.addChatMessage("§c[模拟城市] §f路线点已达上限（" + TileEntityPath.MAX_POINTS
-                        + " 个），请先清空再登记。");
+                // 原版 Markers7/Markers8：地址必须唯一
+                player.addChatMessage("§c[模拟城市] §f错误：地址必须是唯一的，'"
+                        + px + "," + py + "," + pz + "' 已被使用。");
                 return;
             }
             player.addChatMessage("§a[模拟城市] §f已登记路线点 §e" + nm

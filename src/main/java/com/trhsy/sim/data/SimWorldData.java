@@ -5,8 +5,10 @@ import com.trhsy.sim.SimMod;
 import com.trhsy.sim.building.BuildingManager;
 import com.trhsy.sim.building.BuildJobManager;
 import com.trhsy.sim.building.SimBuilding;
+import com.trhsy.sim.config.SimConfig;
 import com.trhsy.sim.entity.EntityNpc;
 import com.trhsy.sim.npc.NpcData;
+import com.trhsy.sim.npc.NpcNames;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -15,13 +17,16 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Random;
 import java.util.UUID;
 import net.minecraft.CompressedStreamTools;
 import net.minecraft.NBTTagCompound;
 import net.minecraft.NBTTagList;
+import net.minecraft.NBTTagString;
 import net.minecraft.World;
 
 /**
@@ -84,7 +89,32 @@ public final class SimWorldData {
     /** 全部市民数据（key = UUID）。实体层是表现，这里才是权威数据。 */
     private static final Map<UUID, NpcData> NPCS = new LinkedHashMap<>();
 
+    /**
+     * 建筑盒已指派的建筑师 UUID（key = {@code "x,y,z"}，值 = UUID；空串 = 明确不指派）。
+     * 对应原版 {@code GuiBlockConstructorBlock} 把已雇建筑师记在控制箱上
+     * （主树无控制箱 TileEntity，改存 city.dat 的 {@code constructorArchitects} 段）。
+     */
+    private static final Map<String, String> CONSTRUCTOR_ARCHITECTS = new HashMap<>();
+
     private SimWorldData() {
+    }
+
+    /** 取某建筑盒上次指派的建筑师 UUID；从未指派返回 null。 */
+    public static String getConstructorArchitect(int x, int y, int z) {
+        return CONSTRUCTOR_ARCHITECTS.get(x + "," + y + "," + z);
+    }
+
+    /** 记录某建筑盒指派的建筑师 UUID（空串 = 不指派）。 */
+    public static void setConstructorArchitect(int x, int y, int z, String uuid) {
+        CONSTRUCTOR_ARCHITECTS.put(x + "," + y + "," + z, uuid == null ? "" : uuid);
+        markDirty();
+    }
+
+    /** 建筑被拆除或建筑盒被挖掉时清掉指派记录。 */
+    public static void removeConstructorArchitect(int x, int y, int z) {
+        if (CONSTRUCTOR_ARCHITECTS.remove(x + "," + y + "," + z) != null) {
+            markDirty();
+        }
     }
 
     /** 供上层遍历/增删的市民数据表（可写）。 */
@@ -217,6 +247,13 @@ public final class SimWorldData {
         BuildJobManager.writeToNbt(jobList);
         root.setTag("buildJobs", jobList);
 
+        // 建筑盒已指派的建筑师（N3：跨会话保留选择）
+        NBTTagCompound arch = new NBTTagCompound();
+        for (Map.Entry<String, String> e : CONSTRUCTOR_ARCHITECTS.entrySet()) {
+            arch.setString(e.getKey(), e.getValue());
+        }
+        root.setCompoundTag("constructorArchitects", arch);
+
         return root;
     }
 
@@ -291,6 +328,18 @@ public final class SimWorldData {
         // 经济：优先读 econ 段；老档可能把余额放在 state.money；都没有则用默认值（不会变 0）。
         SimEconomy.fromNbt(root.hasKey("econ") ? root.getCompoundTag("econ") : null, state);
 
+        // 建筑盒已指派的建筑师（N3）
+        CONSTRUCTOR_ARCHITECTS.clear();
+        if (root.hasKey("constructorArchitects")) {
+            NBTTagCompound arch = root.getCompoundTag("constructorArchitects");
+            for (Object o : arch.getTags()) {
+                if (o instanceof NBTTagString) {
+                    NBTTagString s = (NBTTagString) o;
+                    CONSTRUCTOR_ARCHITECTS.put(s.getName(), s.data);
+                }
+            }
+        }
+
         // 建筑：先清空登记表，再按存档重建（切换世界/重载时避免残留）
         BuildingManager.clear();
         // 进行中的建筑任务：同样先清空再恢复
@@ -316,7 +365,8 @@ public final class SimWorldData {
             }
         }
 
-        // 市民
+        // 市民（不在此处清 NpcRegistry：readFromNbt 在 tick 中调用，
+        // 已反序列化的实体可能刚注册进表，清掉会漏登记；清表只放在 onServerStarted/resetAll）
         NPCS.clear();
         if (root.hasKey("npcs")) {
             NBTTagList npcList = root.getTagList("npcs");
@@ -397,6 +447,39 @@ public final class SimWorldData {
             dirty = true;
             SimMod.LOGGER.info("[Sim] 已把 {} 个市民实体绑回数据层", bound);
         }
+    }
+
+    /**
+     * 老存档 / 异常同步留下的空姓名兜底：市民数据层的姓与名都为空时，
+     * 按性别与当前姓名风格从 {@link NpcNames} 补名并回填实体及 DataWatcher，
+     * 避免头顶与 GUI 显示「无名市民」。只在载入时补一次，不改动存档格式。
+     *
+     * @return 补名人数（&gt;0 时调用方需标脏以便写回 city.dat）
+     */
+    private static int ensureNpcNames() {
+        int fixed = 0;
+        Random rnd = new Random();
+        boolean english = SimConfig.englishNpcNames();
+        for (NpcData data : NPCS.values()) {
+            if (data == null || data.isDead()) {
+                continue;
+            }
+            String fore = data.getForename();
+            String sur = data.getSurname();
+            if ((fore != null && !fore.trim().isEmpty()) || (sur != null && !sur.trim().isEmpty())) {
+                continue;
+            }
+            data.setForename(NpcNames.forename(data.getGender(), english, rnd));
+            data.setSurname(NpcNames.surname(english, rnd));
+            if (data.getEntity() != null) {
+                data.getEntity().attachData(data);
+            }
+            fixed++;
+        }
+        if (fixed > 0) {
+            SimMod.LOGGER.info("[Sim] 为 {} 名缺失姓名的市民补名", fixed);
+        }
+        return fixed;
     }
 
     /**
@@ -545,9 +628,6 @@ public final class SimWorldData {
         while (it.hasNext()) {
             NpcData npc = it.next().getValue();
             if (npc.isDead()) {
-                // 顺带清掉该市民在 SimShop.SHOP_TARGET 的购物目标映射——否则死亡市民
-                // 的条目会一直留在这张静态表里，直到下次切档 reset() 才清。
-                com.trhsy.sim.npc.SimShop.forgetNpc(npc);
                 it.remove();
                 removed++;
             }
@@ -574,10 +654,24 @@ public final class SimWorldData {
      */
     public static void resetAll() {
         NPCS.clear();
+        CONSTRUCTOR_ARCHITECTS.clear();
         BuildingManager.clear();
         BuildJobManager.clear();
         SimEconomy.reset();
         SimData.reset();
+        // ATM 商品池是服务端静态列表，切档/换世界后一并清空，避免沿用上一世界的上架快照。
+        com.trhsy.sim.bank.SimBank.reset();
+        // 建材基准价同样是静态运行时状态（原版不随存档），切档恢复初始价格。
+        com.trhsy.sim.util.PricesForBlocks.reset();
+        com.trhsy.sim.npc.SimShop.reset();
+        com.trhsy.sim.npc.SimJobRunner.reset();
+        com.trhsy.sim.building.SimTerrainFormer.reset();
+        // 与 SimSaveScheduler.reset() 的完整静态态清单对齐（切新档时同样要清）
+        com.trhsy.sim.npc.SimHousing.reset();
+        com.trhsy.sim.npc.SimPopulationGrowth.reset();
+        com.trhsy.sim.npc.SimLivestock.reset();
+        com.trhsy.sim.npc.SimCommodityStall.reset();
+        com.trhsy.sim.util.SimWeatherControl.reset();
         // 实体注册表 clear() 定义后从未被调用：切档/换世界后旧世界的 EntityNpc 强引用
         // 会永久留在 NpcRegistry.BY_UUID（静态表），既泄漏内存，又让 size()/统计虚高。
         // 新世界本不该有任何市民实体注册，这里一并清掉，与 NPCS.clear() 对齐。
@@ -600,9 +694,13 @@ public final class SimWorldData {
         try (FileInputStream in = new FileInputStream(file)) {
             NBTTagCompound root = CompressedStreamTools.readCompressed(in);
             readFromNbt(root);
+            dirty = false;
             // 数据层就绪后，把世界里已经存在的市民实体补绑回存档数据
             bindLoadedNpcs(world);
-            dirty = false;
+            // bindLoadedNpcs 的皮肤/绑回回填会置 dirty，必须在补名之前不清空它
+            if (ensureNpcNames() > 0) {
+                dirty = true;
+            }
             SimMod.LOGGER.info("[Sim] 已加载城市数据: {}", file.getAbsolutePath());
             return true;
         } catch (Exception e) {

@@ -1,5 +1,6 @@
 package com.trhsy.sim.client.gui;
 
+import net.minecraft.I18n;
 import com.trhsy.sim.network.SimNetwork;
 import com.trhsy.sim.network.packets.C2SAssignWorkBox;
 import com.trhsy.sim.network.packets.C2SUpdatePathBox;
@@ -118,7 +119,7 @@ public class GuiPathBox extends GuiScreen {
                 ly += 16;
             }
             if (safeSize(this.points) > max) {
-                this.drawString(this.fontRenderer, "§8  … 还有 " + (safeSize(this.points) - max) + " 个",
+                this.drawString(this.fontRenderer, "§8  … 还有 " + (safeSize(this.points) - max) + I18n.getString("container.sim.sim_gui_ATMs_for"),
                         w - 150, ly, 0x888888);
             }
         }

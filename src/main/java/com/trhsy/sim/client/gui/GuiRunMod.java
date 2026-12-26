@@ -1,5 +1,6 @@
 package com.trhsy.sim.client.gui;
 
+import net.minecraft.I18n;
 import com.trhsy.sim.SimData;
 import com.trhsy.sim.network.SimNetwork;
 import com.trhsy.sim.network.packets.C2SSetupMod;
@@ -30,10 +31,10 @@ public class GuiRunMod extends GuiScreen {
         this.buttonList.clear();
         int cx = this.width / 2 - 100;
         int top = 70;
-        this.buttonList.add(new GuiButton(BTN_NORMAL, cx, top, 200, 20, "正常模式"));
-        this.buttonList.add(new GuiButton(BTN_CREATIVE, cx, top + 28, 200, 20, "创造模式"));
+        this.buttonList.add(new GuiButton(BTN_NORMAL, cx, top, 200, 20, I18n.getString("container.sim.normal")));
+        this.buttonList.add(new GuiButton(BTN_CREATIVE, cx, top + 28, 200, 20, I18n.getString("container.sim.creative")));
         this.buttonList.add(new GuiButton(BTN_PROFESSIONAL, cx, top + 56, 200, 20, "专业模式"));
-        this.buttonList.add(new GuiButton(BTN_CANCEL, cx, top + 90, 200, 20, "取消"));
+        this.buttonList.add(new GuiButton(BTN_CANCEL, cx, top + 90, 200, 20, I18n.getString("container.sim.sim_gui_player_to_Cancel")));
     }
 
     @Override

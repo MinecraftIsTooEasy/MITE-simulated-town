@@ -101,10 +101,14 @@ public class SimSaveScheduler implements ITickListener {
         // （住宅落成时另有一次性立即分配，见 BuildJob#completeBuilding）
         com.trhsy.sim.npc.SimHousing.onServerTick(world);
 
-        // 城市经济与市民生活：饥饿衰减 + 工厂生产周期（对应原版的 Job 阶段机）
-        com.trhsy.sim.npc.SimShop.tickHunger(world, this.tickCounter);
-        // 店员傍晚售货（11600 关门 → feedFolks 喂全城 + 广播），每店每日一次
+        // 店员营业/打烊售货（原版 JobTaskShopkeep:11600 关门 → feedFolks 喂全城 + 广播）
+        // 饥饿衰减在 NpcData.onNewDay（每日 -1）与 JobTask.begin（每任务 -0.02），不再凭空掉值
         com.trhsy.sim.npc.SimShop.tickShopClosing(world);
+        // 职业任务阶段机（原版 Job.onUpdate → JobTask.update 每 tick 驱动）
+        com.trhsy.sim.npc.SimJobRunner.onTick(world);
+        com.trhsy.sim.building.SimTerrainFormer.onTick(world);
+        // 畜牧场阶段机（原版 JobDairyFarmer/JobEggFarmer/JobShepherd/JobLivestockFarmer）
+        com.trhsy.sim.npc.SimLivestock.tickRanches(world);
         this.tickEconomy(world);
 
         // D7：城市自动停雨（原版 ConfigLoader.stopRain，每 tick 检测）
@@ -177,11 +181,7 @@ public class SimSaveScheduler implements ITickListener {
             return;
         }
         this.econCounter = 0;
-        for (com.trhsy.sim.building.SimBuilding b : com.trhsy.sim.building.BuildingManager.all()) {
-            com.trhsy.sim.npc.SimShop.runProductionCycle(world, b);
-        }
-        // 畜牧场活体动物生成（原版 JobTaskSpawnLivestock）：有人在岗且圈内不足 6 只才补
-        com.trhsy.sim.npc.SimLivestock.tickRanches(world);
+        // 生产周期已由 SimJobRunner / SimLivestock 按原版职业阶段机逐 tick 驱动，不再走 400 tick 瞬时周期
     }
 
     /**
@@ -313,6 +313,14 @@ public class SimSaveScheduler implements ITickListener {
             com.trhsy.sim.npc.SimHousing.reset();
             com.trhsy.sim.npc.SimPopulationGrowth.reset();
             com.trhsy.sim.npc.SimLivestock.reset();
+            com.trhsy.sim.npc.SimCommodityStall.reset();
+            // 与 SimWorldData.resetAll() 对齐：切到「已有存档」时不走 resetAll，
+            // 这些服务端静态运行时态若不清会沿用上一世界的商品池/物价/职业状态/地形任务/实体注册表。
+            com.trhsy.sim.bank.SimBank.reset();
+            com.trhsy.sim.util.PricesForBlocks.reset();
+            com.trhsy.sim.npc.SimJobRunner.reset();
+            com.trhsy.sim.building.SimTerrainFormer.reset();
+            com.trhsy.sim.entity.NpcRegistry.clear();
             // 天气停雨广播日缓存：同样按世界 identityHashCode 作 key，切档后旧条目会残留；
             // 新世界若复用相同 hash 且游戏日相同，首次"停雨"提示会被误判为已播而吞掉。
             com.trhsy.sim.util.SimWeatherControl.reset();

@@ -1,9 +1,12 @@
 package com.trhsy.sim.client.gui;
 
+import net.minecraft.I18n;
 import com.trhsy.sim.network.SimNetwork;
 import com.trhsy.sim.network.packets.C2SFireWorker;
 import com.trhsy.sim.network.packets.C2SHireWorker;
 import com.trhsy.sim.network.packets.C2SRotateFacing;
+import com.trhsy.sim.network.packets.C2SDemolishBuilding;
+import com.trhsy.sim.network.packets.C2SOpenTerrainGui;
 import net.minecraft.GuiButton;
 import net.minecraft.GuiScreen;
 
@@ -71,7 +74,7 @@ public class GuiController extends GuiScreen {
             // 工人：解雇按钮（id 200+i）——与 drawScreen 用同一套行坐标，否则按钮会与文本错位
             int nW = workerRows();
             for (int i = 0; i < nW; i++) {
-                this.buttonList.add(new GuiButton(200 + i, w + BTN_X_OFF, workerRowY(i) - 2, 64, 18, "解雇"));
+                this.buttonList.add(new GuiButton(200 + i, w + BTN_X_OFF, workerRowY(i) - 2, 64, 18, I18n.getString("container.sim.Fire")));
             }
             // 可雇佣：雇佣按钮（id 100+i）
             // 旧实现这里写死 `72 + PER_PAGE*20 + 8`（按"工人满 8 行"预留），而 drawScreen 是按
@@ -79,13 +82,19 @@ public class GuiController extends GuiScreen {
             // 玩家看不到也点不到（"无法招募员工"的直接原因）。现改为共用 hireRowY()。
             int nH = hireRows();
             for (int i = 0; i < nH; i++) {
-                this.buttonList.add(new GuiButton(100 + i, w + BTN_X_OFF, hireRowY(i) - 2, 64, 18, "雇佣"));
+                this.buttonList.add(new GuiButton(100 + i, w + BTN_X_OFF, hireRowY(i) - 2, 64, 18, I18n.getString("container.sim.Hire0")));
             }
         }
 
         // 转动朝向按钮（对齐原版 GuiBlockControllerBlock 的 Rotate_Stairs）：
         // 旋转整栋建筑内的楼梯/火把/梯子/门/床等朝向型方块，id=300 不与雇佣(100+)/解雇(200+)冲突。
         this.buttonList.add(new GuiButton(300, w + 50, this.height - 30, 120, 20, "转动朝向"));
+        // 拆除建筑（对齐原版 PacketDemolishBuilding → Building.demolish(world, true)）
+        this.buttonList.add(new GuiButton(301, w + 50, this.height - 54, 120, 20, "拆除建筑"));
+        // 地形规划（对齐原版 GuiBlockConstructorBlock 第 13 页的 9 个地形选项）
+        if ("work".equals(this.type)) {
+            this.buttonList.add(new GuiButton(302, w + 50, this.height - 78, 120, 20, "地形规划"));
+        }
 
         // 关闭按钮
         this.buttonList.add(new GuiButton(0, w - 40, this.height - 30, 80, 20, "关闭"));
@@ -166,6 +175,17 @@ public class GuiController extends GuiScreen {
             SimNetwork.sendToServer(new C2SRotateFacing(this.boxX, this.boxY, this.boxZ));
             return;
         }
+        if (button.id == 301) {
+            // 拆除建筑：服务端清结构方块 + 驱逐居民/解雇工人/注销（原版 PacketDemolishBuilding）
+            SimNetwork.sendToServer(new C2SDemolishBuilding(this.boxX, this.boxY, this.boxZ));
+            this.mc.displayGuiScreen(null);
+            return;
+        }
+        if (button.id == 302) {
+            SimNetwork.sendToServer(new C2SOpenTerrainGui(this.boxX, this.boxY, this.boxZ));
+            this.mc.displayGuiScreen(null);
+            return;
+        }
         if (button.id >= 200 && button.id < 300) {
             int i = button.id - 200;
             if (i < safeSize(this.workers)) {
@@ -232,9 +252,9 @@ public class GuiController extends GuiScreen {
 
     private String typeName() {
         return switch (this.type) {
-            case "residential" -> "住宅";
-            case "work" -> "工作";
-            default -> "其他";
+            case "residential" -> I18n.getString("container.sim.sim_gui_BC_Residential");
+            case "work" -> I18n.getString("container.sim.gui_Folk_Job");
+            default -> I18n.getString("container.sim.sim_gui_BC_Other");
         };
     }
 

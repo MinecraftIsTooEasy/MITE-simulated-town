@@ -101,10 +101,10 @@ public final class SimItems {
     // 原版：Burger/Cheeseburger/Cheese/Fries 均为 ItemFood(6, 0.6F, false)；Drink 为啤酒(ItemDrink)。
     // MITE 1.6.4 的 ItemFood 构造器为 (id, Material, satiation, nutrition, 蛋白质, 必需脂肪, 植物营养素, 贴图名)。
     // 下方 satiation/nutrition 按 MITE 尺度估值（面包 8/2、烤土豆 6/2 为锚），非原版 sim 源码值，待游戏内校准。
-    // 啤酒 D1 补齐（2026-12-19）：原版 ItemDrink:33-45 喝下给速度药水 200tick(Potion id 1)、饱和 2/0.2F，
-    // 用完返回空瓶。MITE 1.6.4 的 ItemFood.onItemUseFinish 是 void、无返回 ItemStack 机制，
-    // 故"返回空瓶"做不到（引擎限制）；药水用 ItemFood.setPotionEffect(id=1, 10秒, 0级, 100%) 等价实现，
-    // 由 MITE 的 ItemFood.onEaten(:57-63) 自动 addPotionEffect(new PotionEffect(id, 10*20, 0))。
+    // 啤酒：原版 ItemDrink:33-45 喝下给速度药水 200tick(Potion id 1)、饱和 2/0.2F，用完返回空瓶。
+    // 药水用 ItemFood.setPotionEffect(id=1, 10秒, 0级, 100%) 等价实现，
+    // 由 MITE 的 ItemFood.onEaten(:57-63) 自动 addPotionEffect(new PotionEffect(id, 10*20, 0))；
+    // 空瓶由覆盖 getItemProducedOnItemUseFinish() 返回 DRINK_EMPTY 实现（见下方）。
     //
     // **奶酪已改用 MITE 自带的 `Item.cheese`（2026-10-05 修正）**：早期误以为 MITE 没有奶酪，
     // 自造了一个 `SimItems.CHEESE`（ItemFood + Material.milk）——与 MITE 重复。
@@ -115,9 +115,40 @@ public final class SimItems {
     public static final ItemFood HAMBURGER = (ItemFood) new ItemFood(IdUtil.getNextItemID(), Material.bread, 8, 5, true, true, true, "hamburger").setUnlocalizedName("foodBurger");
     public static final ItemFood CHEESEBURGER = (ItemFood) new ItemFood(IdUtil.getNextItemID(), Material.bread, 10, 6, true, true, true, "cheeseburger").setUnlocalizedName("foodCheeseburger");
     public static final ItemFood FRIES = (ItemFood) new ItemFood(IdUtil.getNextItemID(), Material.vegetable, 6, 3, false, false, true, "fries").setUnlocalizedName("foodFries");
-    public static final ItemFood BEER = (ItemFood) new ItemFood(IdUtil.getNextItemID(), Material.fruit, 2, 1, false, false, true, "beer")
+    // 原版 ItemDrink:33-45：喝下给速度药水 200 tick、饱和 2/0.2F，用完返回空酒瓶（itemDrinkEmpty）。
+    // MITE 1.6.4 的 Item.onItemUseFinish 会调用 getItemProducedOnItemUseFinish() 替换手持物，
+    // 故这里覆盖该方法返回 DRINK_EMPTY，忠实实现"喝完返回空瓶"（早期误判 MITE 做不到，已修正）。
+    public static final ItemFood BEER = (ItemFood) new ItemFood(IdUtil.getNextItemID(), Material.fruit, 2, 1, false, false, true, "beer") {
+        @Override
+        public net.minecraft.Item getItemProducedOnItemUseFinish() {
+            return DRINK_EMPTY;
+        }
+
+        @Override
+        public void addInformation(net.minecraft.ItemStack stack, net.minecraft.EntityPlayer player,
+                                   java.util.List list, boolean advanced, net.minecraft.Slot slot) {
+            try {
+                list.add(net.minecraft.I18n.getString("container.sim.items_drink"));
+            } catch (Throwable ignored) {
+                // 客户端语言未加载时静默跳过
+            }
+            super.addInformation(stack, player, list, advanced, slot);
+        }
+    }
             .setPotionEffect(Potion.moveSpeed.id, 10, 0, 1.0F) // 速度药水 10 秒 = 200 tick（原版 ItemDrink:36）
             .setUnlocalizedName("drinkBeer");
+
+    // ---- 牛奶桶与空酒瓶（忠实对照原版 ItemBucketMilk / ItemDrinkEmpty）----
+    public static final ItemBucketMilk BUCKET_MILK = new ItemBucketMilk(IdUtil.getNextItemID());
+    public static final ItemDrinkEmpty DRINK_EMPTY = new ItemDrinkEmpty(IdUtil.getNextItemID());
+
+    // ---- 风车三部件（忠实对照原版 ItemWindmillBase / Sails / Vane）----
+    public static final ItemWindmillPart WINDMILL_BASE =
+            new ItemWindmillPart(IdUtil.getNextItemID(), ItemWindmillPart.BASE, "windmillBase");
+    public static final ItemWindmillPart WINDMILL_SAILS =
+            new ItemWindmillSails(IdUtil.getNextItemID(), "windmillSails");
+    public static final ItemWindmillPart WINDMILL_VANE =
+            new ItemWindmillVane(IdUtil.getNextItemID(), "windmillVane");
 
     private SimItems() {
     }
@@ -163,6 +194,14 @@ public final class SimItems {
         event.register(SimMod.MOD_ID, "sim:food/cheeseburger", "foodCheeseburger", CHEESEBURGER, SimCreativeTabs.TAB);
         event.register(SimMod.MOD_ID, "sim:food/fries", "foodFries", FRIES, SimCreativeTabs.TAB);
         event.register(SimMod.MOD_ID, "sim:food/beer", "drinkBeer", BEER, SimCreativeTabs.TAB);
+        // MITE 物品图集 basePath 已是 "textures/items"，贴图路径不能再带 items/ 段
+        event.register(SimMod.MOD_ID, "sim:bucket_milk", "bucketMilk", BUCKET_MILK, SimCreativeTabs.TAB);
+        event.register(SimMod.MOD_ID, "sim:drinkbeerempty", "drinkBeerEmpty", DRINK_EMPTY, SimCreativeTabs.TAB);
+
+        // 风车三部件（16 色帆/叶片由 ItemWindmillPart.registerIcons 自注册）
+        event.register(SimMod.MOD_ID, "sim:windmill_base", "windmillBase", WINDMILL_BASE, SimCreativeTabs.TAB);
+        event.register(SimMod.MOD_ID, "sim:sails/windmill_sails0", "windmillSails", WINDMILL_SAILS, SimCreativeTabs.TAB);
+        event.register(SimMod.MOD_ID, "sim:vane/windmill_vane0", "windmillVane", WINDMILL_VANE, SimCreativeTabs.TAB);
 
         SimMod.LOGGER.info("[Sim] 已注册 11 个锡系物品 + 7 个锡衍生物 + 5 个锡新物品（锁链/锁链甲×4/锡币）+ 启动卷轴 + 4 个食物（奶酪用 MITE 自带）");
     }

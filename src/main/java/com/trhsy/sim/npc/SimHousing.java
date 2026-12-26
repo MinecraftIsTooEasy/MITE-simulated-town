@@ -91,7 +91,7 @@ public final class SimHousing {
             // 旧逻辑（NpcData.onMinute 前置 entity!=null）会让"区块未加载/刚读档"的市民
             // 在这一分钟被跳过，住宅空着 → SimPopulationGrowth 见"成年无家"→ 永不生新人。
             // 这里只看数据层：存活 + 成年 + 无家即可分配，实体加载后自然在住宅旁活动。
-            if (npc.getHomeBuildingId() == null && npc.getAge() >= SimPopulationGrowth.ADULT_AGE) {
+            if (npc.getHomeBuildingId() == null && npc.getAge() >= npc.getMaturityAge()) {
                 homeless.add(npc);
             }
         }
@@ -159,7 +159,7 @@ public final class SimHousing {
         int homeless = 0;
         for (NpcData npc : SimWorldData.npcs().values()) {
             if (!npc.isDead() && npc.getHomeBuildingId() == null
-                    && npc.getAge() >= SimPopulationGrowth.ADULT_AGE) {
+                    && npc.getAge() >= npc.getMaturityAge()) {
                 homeless++;
             }
         }
@@ -174,7 +174,7 @@ public final class SimHousing {
             int shown = 0;
             for (NpcData npc : SimWorldData.npcs().values()) {
                 if (npc.isDead() || npc.getHomeBuildingId() != null
-                        || npc.getAge() < SimPopulationGrowth.ADULT_AGE) {
+                        || npc.getAge() < npc.getMaturityAge()) {
                     continue;
                 }
                 extra.append("§e").append(npc.getFullName())

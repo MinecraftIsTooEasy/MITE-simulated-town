@@ -1,6 +1,7 @@
 package com.trhsy.sim.npc;
 
 import com.trhsy.sim.entity.EntityNpc;
+import com.trhsy.sim.data.SimWorldData;
 import com.trhsy.sim.tileentity.WorkBoxHelper;
 import java.util.ArrayList;
 import java.util.List;
@@ -58,7 +59,14 @@ public class NpcData {
     // ------------------------------------------------------------ 状态
 
     private int age = 25;
-    private double hunger = 100.0D;
+    /** 种族（原版 {@code NpcData.race}，从 {@code Races.raceList} 随机分配）。 */
+    private SimRace race = SimRace.HUMAN;
+    /** 三项特质（原版 {@code NpcData.trait1/2/3}，由 {@code generateTraits()} 生成）。 */
+    private SimTrait trait1;
+    private SimTrait trait2;
+    private SimTrait trait3;
+    /** 饥饿值，对齐原版 0~10 制（{@code npcCode/NpcData.java:107} 默认 10.0）。 */
+    private double hunger = 10.0D;
     private boolean dead = false;
 
     // ------------------------------------------------------------ 建筑接入（NPC 机制核心）
@@ -154,12 +162,52 @@ public class NpcData {
     private int courierStep = 0;
     /** 当前巡逻的路线点下标（在本箱路线点列表内循环）。 */
     private int courierTargetIndex = 0;
+    /**
+     * 快递员行程文案（原版 {@code NpcData.status} 由 {@code JobTaskCourier} 每步 setStatus 写入）。
+     * 主树头顶状态统一由 {@link #getStatusText()} 返回，故快递员必须写这里而非 {@code entity.status}，
+     * 否则 DataWatcher 每秒同步时被状态机 label 覆盖（原实现写 entity.status 的文案根本没显示）。
+     */
+    private String courierStatus = "";
 
     /**
-     * 连续买不到东西的拍数（对应原版 {@code JobTaskShopkeep.nhasFed} 的防卡死作用）。
-     * 超过约 10 秒（200 拍）就放弃这次购买，回去干活，等下一个饥饿周期再来。
+     * 职业任务状态文案（原版 {@code NpcData.status} 由 {@code JobTaskShopkeep} 等任务写入）。
+     * 与 {@link #courierStatus} 同理，必须走 {@link #getStatusText()} 才会同步到 DataWatcher。
      */
-    private int eatingFailTicks = 0;
+    private String jobStatus = "";
+
+    /** 地形规划任务类型（1..9，0=无；对齐原版 NpcData 存档 job 串中的 terrainType）。 */
+    private int terrainType = 0;
+    /** 地形规划控制箱坐标（原版 V3.fromString(bPos)）。 */
+    private int terrainBoxX = 0;
+    private int terrainBoxY = 0;
+    private int terrainBoxZ = 0;
+
+    public int getTerrainType() {
+        return this.terrainType;
+    }
+
+    public int[] getTerrainBox() {
+        return new int[]{this.terrainBoxX, this.terrainBoxY, this.terrainBoxZ};
+    }
+
+    public void setTerrainTask(int type, int x, int y, int z) {
+        this.terrainType = type;
+        this.terrainBoxX = x;
+        this.terrainBoxY = y;
+        this.terrainBoxZ = z;
+    }
+
+    public void clearTerrainTask() {
+        this.terrainType = 0;
+    }
+
+    public String getJobStatus() {
+        return this.jobStatus;
+    }
+
+    public void setJobStatus(String text) {
+        this.jobStatus = text == null ? "" : text;
+    }
 
     // ------------------------------------------------------------ 运行时
 
@@ -169,11 +217,27 @@ public class NpcData {
     /** 累积工资（城市金库按工作周期发放，市民离场/死亡不结算给玩家，仅作统计）。 */
     private float money = 0.0F;
 
+    // ------------------------------------------------------------ 婚恋/生育（原版 FolkRelationship / pregnancyStage）
+    /** 本市民与他人的单向关系（对方 UUID → 关系条目）。序列化为 "uuid,TYPE,LEVEL,subLevel" 列表。 */
+    private final java.util.Map<UUID, SimRelationship> relationships = new java.util.LinkedHashMap<>();
+    /** 怀孕进度（原版 pregnancyStage，0~1）：>=1.0 时生育。 */
+    private float pregnancyStage = 0.0F;
+    /** 生育冷却（游戏分钟）：避免刚生完立刻又怀。 */
+    private int birthCooldownMinutes = 0;
+
     /** 节拍计数。 */
     private int tickCounter = 0;
 
     public NpcData(UUID id) {
         this.id = id == null ? UUID.randomUUID() : id;
+        // 原版 NpcData 构造时 assignRace() + generateTraits()：4 种族随机 + 3 项互不冲突特质
+        java.util.Random rnd = new java.util.Random();
+        SimRace[] races = SimRace.values();
+        this.race = races[rnd.nextInt(races.length)];
+        SimTrait[] traits = SimTrait.generate(rnd);
+        this.trait1 = traits[0];
+        this.trait2 = traits[1];
+        this.trait3 = traits[2];
     }
 
     // ------------------------------------------------------------ 节拍
@@ -214,6 +278,13 @@ public class NpcData {
 
     /** 状态行：闲逛 / 去工作 / 工作中 / 回家 / 睡觉 / 在商店购物 …（原版 {@code setStatus} 写入的文本）。 */
     public String getStatusText() {
+        // 快递员行程文案优先（原版 JobTaskCourier 每步 setStatus，覆盖通用状态 label）
+        if (this.workBoxType == 2 && !this.courierStatus.isEmpty()) {
+            return this.courierStatus;
+        }
+        if (!this.jobStatus.isEmpty()) {
+            return this.jobStatus;
+        }
         if (this.state == NpcState.WANDER && !this.leisureStatus.isEmpty()) {
             return this.leisureStatus;
         }
@@ -249,12 +320,129 @@ public class NpcData {
     }
 
     /**
-     * 关系行：原版 {@code getRelationshipStatus()} 会返回已婚 / 有对象 / 单身狗。
-     * 本树尚未移植婚恋（{@code FolkRelationship} / {@code TaskProcreate}），按原版
-     * 无关系时的值返回「单身狗」，不伪造数据。
+     * 关系行：原版 {@code getRelationshipStatus()} 返回 已婚 / 有对象 / 单身狗
+     * （{@code NpcData.java:1313-1327}）。有 SPOUSE 关系→已婚，有 PARTNER→有对象，否则单身狗。
      */
     public String getRelationshipStatus() {
+        // 原版 NpcData.getRelationshipStatus():1313-1327：SPOUSE→已婚，PARTNER→有对象，否则单身狗。
+        if (getFamily(SimFamily.Type.SPOUSE) != null) {
+            return SimNpcText.MARRIED;
+        }
+        if (getFamily(SimFamily.Type.PARTNER) != null) {
+            return SimNpcText.IN_RELATIONSHIP;
+        }
         return SimNpcText.SINGLE;
+    }
+
+    /** 取与某市民的关系条目（无则 null），对应原版 {@code getRelationshipWith}。 */
+    public SimRelationship getRelationshipWith(UUID other) {
+        return other == null ? null : this.relationships.get(other);
+    }
+
+    /** 取指定家庭类型的第一条关系（对应原版 {@code getFamily}）。 */
+    public SimRelationship getFamily(SimFamily.Type type) {
+        for (SimRelationship rel : this.relationships.values()) {
+            if (rel.getFamilyType() == type) {
+                return rel;
+            }
+        }
+        return null;
+    }
+
+    /** 配偶 UUID（无配偶或配偶已死亡返回 null）。 */
+    public UUID getSpouseId() {
+        SimRelationship rel = getFamily(SimFamily.Type.SPOUSE);
+        if (rel == null) {
+            return null;
+        }
+        NpcData spouse = SimWorldData.npcs().get(rel.getOther());
+        return (spouse == null || spouse.isDead()) ? null : rel.getOther();
+    }
+
+    /** 找父母中任一位的住宅（未成年人继承父母家用），无则 null。 */
+    private com.trhsy.sim.building.SimBuilding findParentHome() {
+        for (SimRelationship rel : this.relationships.values()) {
+            if (rel.getFamilyType() != SimFamily.Type.PARENT) {
+                continue;
+            }
+            NpcData parent = SimWorldData.npcs().get(rel.getOther());
+            if (parent != null && parent.getHomeBuildingId() != null) {
+                com.trhsy.sim.building.SimBuilding h =
+                        com.trhsy.sim.building.BuildingManager.getById(parent.getHomeBuildingId());
+                if (h != null && h.hasFreeResidentSlot()) {
+                    return h;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** 是否已婚。 */
+    public boolean isMarried() {
+        return getSpouseId() != null;
+    }
+
+    /**
+     * 新建或取得与某市民的关系，对应原版 {@code addRelationship:1741-1755}。
+     * 原版对 UNRELATED 关系是<b>双向</b>建立的（双方各加一条），血缘关系则由
+     * {@code assignRelationshipsFromParent} 显式双向指定，不走这里。
+     */
+    public SimRelationship addRelationship(UUID other, SimFamily.Type type) {
+        if (other == null || other.equals(this.id)) {
+            return null;
+        }
+        SimRelationship rel = this.relationships.get(other);
+        if (rel == null) {
+            rel = new SimRelationship(this.id, other, type);
+            this.relationships.put(other, rel);
+            // UNRELATED 双向建立（对齐原版 addRelationship）
+            if (type == SimFamily.Type.UNRELATED) {
+                NpcData otherData = SimWorldData.npcs().get(other);
+                if (otherData != null && otherData.relationships.get(this.id) == null) {
+                    otherData.relationships.put(this.id,
+                            new SimRelationship(other, this.id, SimFamily.Type.UNRELATED));
+                }
+            }
+        }
+        return rel;
+    }
+
+    /** 调整与某市民的好感（对应原版 {@code adjustRelationship}）。 */
+    public void adjustRelationship(UUID other, int amount) {
+        SimRelationship rel = this.relationships.get(other);
+        if (rel != null) {
+            rel.addLevel(amount);
+        } else {
+            addRelationship(other, SimFamily.Type.UNRELATED);
+        }
+    }
+
+    /** 关系列表（只读用途：存档/头顶）。 */
+    public java.util.Collection<SimRelationship> getRelationships() {
+        return this.relationships.values();
+    }
+
+    /** 关系行文本（对方名字:称呼），取好感最高的一条非空关系；无则空串。 */
+    public String getRelationshipText() {
+        SimRelationship best = null;
+        for (SimRelationship rel : this.relationships.values()) {
+            SimFamily.Type t = rel.getFamilyType();
+            if (t != SimFamily.Type.UNRELATED && t != SimFamily.Type.CHILD
+                    && t != SimFamily.Type.PARENT && t != SimFamily.Type.SIBLING) {
+                if (best == null || rel.getLevel().ordinal() > best.getLevel().ordinal()) {
+                    best = rel;
+                }
+            }
+        }
+        return best == null ? "" : best.displayText();
+    }
+
+    public float getPregnancyStage() {
+        return this.pregnancyStage;
+    }
+
+    public void setPregnancyStage(float v) {
+        this.pregnancyStage = Math.max(0.0F, Math.min(1.0F, v));
     }
 
     /** 饥饿行：原版 {@code getHunger()} 的四档文本。 */
@@ -262,16 +450,45 @@ public class NpcData {
         return SimNpcText.hungerText(this.hunger);
     }
 
-    /** 成年年龄（原版取 {@code race.maturity}）。 */
+    /** 成年年龄（原版 {@code race.maturity}）。 */
     public int getMaturityAge() {
-        return SimNpcText.MATURITY_AGE;
+        return this.race.maturity;
+    }
+
+    /** 寿终年龄（原版 {@code race.lifespan}）。 */
+    public int getLifespanAge() {
+        return this.race.lifespan;
+    }
+
+    public SimRace getRace() {
+        return this.race;
+    }
+
+    public void setRace(SimRace race) {
+        this.race = race == null ? SimRace.HUMAN : race;
+    }
+
+    /** 三项特质（原版 {@code trait1/2/3}）。 */
+    public java.util.List<SimTrait> getTraits() {
+        java.util.List<SimTrait> list = new java.util.ArrayList<SimTrait>(3);
+        if (this.trait1 != null) {
+            list.add(this.trait1);
+        }
+        if (this.trait2 != null) {
+            list.add(this.trait2);
+        }
+        if (this.trait3 != null) {
+            list.add(this.trait3);
+        }
+        return list;
     }
 
     /** 显示数据签名，供 EntityNpc 判断是否需要重发 DataWatcher 元数据。 */
     public String displaySignature() {
         return getStatusText() + "|" + getJobTitle() + "|" + getHousingStatus()
                 + "|" + getRelationshipStatus() + "|" + getHungerText()
-                + "|" + this.age + "|" + getMaturityAge();
+                + "|" + this.age + "|" + getMaturityAge()
+                + "|" + SimNpcText.holdingFor(getJobTitle(), this.workBoxType);
     }
 
     /** 把当前显示数据推给实体（每秒一次，或关键状态变化时）。 */
@@ -300,19 +517,18 @@ public class NpcData {
         if (this.dead) {
             return;
         }
-        boolean adult = this.age >= SimPopulationGrowth.ADULT_AGE;
+        boolean adult = this.age >= this.getMaturityAge();
         boolean grow = adult ? (dayOfWeek == 6) : (dayOfWeek == 3 || dayOfWeek == 6);
         if (grow) {
             this.age++;
         }
+        // 原版 SimmodeStart.java:333-339：每天 hunger--（0~10 制），归零记名警告，
+        // 负值触发饥饿伤害。本树把 hunger 夹在 0，归零同时承担原版负值掉血分支；
+        // 警告由 SimNpcLifecycle 汇总发给全服玩家。
+        // MITE 1.6.4 的受伤入口是 attackEntityFrom(Damage)，不是原版的 (DamageSource,float)。
         if (this.hunger > 0.0D) {
-            this.hunger = Math.max(0.0D, this.hunger - 10.0D);
+            this.hunger = Math.max(0.0D, this.hunger - 1.0D);
         } else {
-            // 原版 SimmodeStart.java:333-339：hunger < 0 时
-            // f.entity.attackEntityFrom(DamageSource.starve, 1.0F)，hunger == 0 时记名警告。
-            // 本树 SimShop.tickHunger 把 hunger 夹在 0（不会变负），所以「已归零」同时
-            // 承担原版的负值掉血分支；警告由 SimNpcLifecycle 汇总发给全服玩家。
-            // MITE 1.6.4 的受伤入口是 attackEntityFrom(Damage)，不是原版的 (DamageSource,float)。
             if (this.entity != null && this.entity.worldObj != null && !this.entity.worldObj.isRemote) {
                 this.entity.attackEntityFrom(new net.minecraft.Damage(net.minecraft.DamageSource.starve, 1.0F));
             }
@@ -350,7 +566,7 @@ public class NpcData {
      *
      * @return 是否真的传送了
      */
-    private boolean forceTeleport(double x, double y, double z) {
+    public boolean forceTeleport(double x, double y, double z) {
         if (this.entity == null) {
             return false;
         }
@@ -428,6 +644,28 @@ public class NpcData {
         this.stopMoving();
     }
 
+    /**
+     * 每秒关系演化（对齐原版 {@code NpcData.onSecond:1529-1548}）：
+     * 对每个其他市民，已有关系 1/20 概率 ±1 好感，无关系 1/10 概率建立 UNRELATED 关系。
+     * 好感满 BESTFRIENDS 再升级时由 {@link SimRelationship#addLevel} 触发结婚。
+     */
+    private void tickRelationships() {
+        java.util.Random rnd = new java.util.Random();
+        for (NpcData other : SimWorldData.npcs().values()) {
+            if (other == null || other.id.equals(this.id) || other.isDead()) {
+                continue;
+            }
+            SimRelationship rel = this.relationships.get(other.id);
+            if (rel != null) {
+                if (rnd.nextInt(20) > 18) {
+                    rel.addLevel(rnd.nextInt(2) > 0 ? 1 : -1);
+                }
+            } else if (rnd.nextInt(10) > 8) {
+                addRelationship(other.id, SimFamily.Type.UNRELATED);
+            }
+        }
+    }
+
     /** 每秒：日常状态机推进（白天上班/闲逛，夜晚回家睡觉）。 */
     public void onSecond() {
         if (this.entity == null || this.entity.worldObj == null || this.entity.worldObj.isRemote) {
@@ -443,18 +681,16 @@ public class NpcData {
             this.wanderCooldown--;
         }
 
+        // 婚恋关系演化（原版 NpcData.onSecond：每 1/20 概率对随机已有关系 ±1 好感，
+        // 1/10 概率与无关系市民建立关系）。放在状态机前，不返回。
+        tickRelationships();
+
         // 用原版时钟判昼夜（不是 MITE isDaytime），并驱动傍晚回家 / 次日回岗的边沿传送
         boolean day = isSimDaytime(this.entity.worldObj);
         int worldDay = this.entity.worldObj.getDayOfWorld();
         onDayBoundary(day, worldDay);
 
         boolean employed = this.workBuildingId != null && !this.workType.isEmpty();
-
-        // 饥饿优先：饿了先去吃饭（对应原版 JobTaskShopkeep）。
-        // 放在白天/夜晚分流之前——原版市民白天黑夜都要吃东西。
-        if (this.tickEating()) {
-            return;
-        }
 
         if (day) {
             // 建筑师在岗（被建筑盒选中）：优先于工作箱/雇佣——工地施工是玩家的即时指令。
@@ -545,69 +781,6 @@ public class NpcData {
     }
 
     /**
-     * 进食状态机的一拍：找店 → 走过去 → 买 → 吃完。
-     *
-     * <p>忠实原版 {@code JobTaskShopkeep}：饿了以后走向最近的商店，站在店里买东西吃，
-     * 吃完继续原来的事。走到店门口时 {@code stayPut}（原版用这个标志让 AI 停下别乱跑），
-     * 这里对应 {@link #stopMoving()}。</p>
-     *
-     * @return 本拍是否处于"处理吃饭"中（是则主循环不再往下走）
-     */
-    private boolean tickEating() {
-        com.trhsy.sim.building.SimBuilding shop = SimShop.getShopTarget(this);
-        // 已经找到的店没了（被拆/改名）→ 清目标重新找
-        if (shop != null && com.trhsy.sim.building.BuildingManager.getById(shop.id) == null) {
-            SimShop.setShopTarget(this, null);
-            shop = null;
-        }
-        // 不饿了：退出进食，回到正常作息
-        if (this.hunger >= SimShop.HUNGER_FULL) {
-            if (shop != null) {
-                SimShop.setShopTarget(this, null);
-            }
-            return false;
-        }
-        // 还不饿，但正在去店的路上 → 继续走
-        if (this.hunger >= SimShop.HUNGER_BUY_THRESHOLD && shop == null) {
-            return false;
-        }
-        // 决定去哪家店
-        if (shop == null) {
-            if (this.hunger >= SimShop.HUNGER_BUY_THRESHOLD) {
-                return false;
-            }
-            shop = SimShop.findNearestShop(this);
-            if (shop == null) {
-                // 城里没有商店：饿着，继续原来的作息（等玩家建店）
-                return false;
-            }
-            SimShop.setShopTarget(this, shop);
-        }
-        // 走到店门口
-        double dx = this.entity.posX - shop.centerX();
-        double dz = this.entity.posZ - shop.centerZ();
-        boolean arrived = Math.hypot(dx, dz) <= ARRIVE && Math.abs(this.entity.posY - shop.centerY()) <= 3.0D;
-        if (!arrived) {
-            this.setGoalState(NpcState.GOING_SHOP);
-            this.navigateTo(shop.centerX(), shop.centerY(), shop.centerZ());
-            return true;
-        }
-        // 到店：买一份（买不到就原地等下一拍，别把状态卡死）
-        this.setGoalState(NpcState.EATING);
-        this.stopMoving();
-        if (SimShop.buyFood(this, shop)) {
-            SimShop.setShopTarget(this, null);
-        } else if (++this.eatingFailTicks > 200) {
-            // 约 10 秒还买不到（店被搬空/钱不够）→ 放弃这次购买，回去干活
-            this.eatingFailTicks = 0;
-            SimShop.setShopTarget(this, null);
-            this.setGoalState(NpcState.WANDER);
-            return false;
-        }
-        return true;
-    }
-
-    /**
      * 路径箱快递员的巡逻驱动（对应原版 {@code JobTaskCourier} 的 step 0→3 循环）。
      *
      * <p>每秒推进一次：前往当前路线点 → 搬空该点半径 5 格内的箱子进背包 → 运回路径箱 →
@@ -619,6 +792,8 @@ public class NpcData {
         World w = this.entity.worldObj;
         List<String> points = WorkBoxHelper.pathBoxPoints(w, this.workBoxX, this.workBoxY, this.workBoxZ);
         if (points == null || points.isEmpty()) {
+            // 原版 JobTaskCourier step0：无快递点时 setStatus("无需收货或送货！")
+            this.courierStatus = SimNpcText.COURIER_NO_DELIVERIES;
             // 没有路线点：退化为"在箱旁站岗"（与养殖/采矿箱一致的兜底）
             if (atBox) {
                 this.setGoalState(NpcState.WORKING_BOX);
@@ -638,6 +813,10 @@ public class NpcData {
         switch (this.courierStep) {
             case 0: { // 原版 step0：前往取货点
                 this.setGoalState(NpcState.GOING_WORKBOX);
+                // 原版 goingToPickup："我在去的路上" + pickup.toString() + " (提取)"
+                this.courierStatus = SimNpcText.COURIER_ON_MY_WAY
+                        + (int) pt[0] + "," + (int) pt[1] + "," + (int) pt[2] + "," + this.entity.dimension
+                        + SimNpcText.COURIER_PICK_UP;
                 this.navigateTo(pt[0] + 0.5D, pt[1], pt[2] + 0.5D);
                 if (Math.hypot(this.entity.posX - (pt[0] + 0.5D), this.entity.posZ - (pt[2] + 0.5D)) <= ARRIVE
                         && Math.abs(this.entity.posY - pt[1]) <= 3.0D) {
@@ -647,7 +826,7 @@ public class NpcData {
             }
             case 1: { // 原版 step1：取货（搬空路线点半径 5 内箱子）
                 this.setGoalState(NpcState.WORKING_BOX);
-                this.entity.status = "快递员·取货中";
+                this.courierStatus = SimNpcText.COURIER_PICKING;
                 List<IInventory> src = WorkBoxHelper.findClosestInventories(w,
                         (int) pt[0], (int) pt[1], (int) pt[2], 5);
                 if (!src.isEmpty()) {
@@ -659,6 +838,10 @@ public class NpcData {
             }
             case 2: { // 原版 step2：运回路径箱
                 this.setGoalState(NpcState.GOING_WORKBOX);
+                // 原版 step2 同样 setStatus("我在去的路上"+pickup+" (提取)")（源码就是这么写的）
+                this.courierStatus = SimNpcText.COURIER_ON_MY_WAY
+                        + (int) pt[0] + "," + (int) pt[1] + "," + (int) pt[2] + "," + this.entity.dimension
+                        + SimNpcText.COURIER_PICK_UP;
                 this.navigateTo(boxX, boxY, boxZ);
                 if (atBox) {
                     this.courierStep = 3;
@@ -667,14 +850,12 @@ public class NpcData {
             }
             default: { // 原版 step3：放货 + 结算一轮 + 下一个路线点
                 this.setGoalState(NpcState.WORKING_BOX);
-                this.entity.status = "快递员·送货中";
+                this.courierStatus = SimNpcText.COURIER_DROPPING;
                 WorkBoxHelper.dropIntoChestsOrWorld(this.carried, w,
                         this.workBoxX, this.workBoxY, this.workBoxZ);
                 this.carried.clear();
-                // 工资/建造熟练度：每完成一轮取送货结算一次
-                float skill = this.getSkillForWork(2);
+                // 原版 Job.pay 为无引用的死字段，不发放自创工资；仅增长建造熟练度
                 WorkBoxHelper.growSkill(this, 2, WorkBoxHelper.SKILL_GAIN);
-                WorkBoxHelper.payWage(this, WorkBoxHelper.PATH_WAGE * WorkBoxHelper.wageMultiplier(skill));
                 this.courierTargetIndex = (this.courierTargetIndex + 1) % points.size();
                 this.courierStep = 0;
                 break;
@@ -690,12 +871,20 @@ public class NpcData {
         if (!com.trhsy.sim.SimData.running) {
             return;
         }
-        if (this.homeBuildingId == null && this.age >= SimPopulationGrowth.ADULT_AGE) {
+        if (this.homeBuildingId == null && this.age >= this.getMaturityAge()) {
             com.trhsy.sim.building.SimBuilding home =
                     com.trhsy.sim.building.BuildingManager.getEmptyHome();
             if (home != null) {
                 this.assignHome(home);
                 com.trhsy.sim.SimMod.LOGGER.info("[Sim] {} 自动入住 {}", this.getFullName(), home.blueprintName);
+            }
+        } else if (this.homeBuildingId == null && this.age < this.getMaturityAge()) {
+            // 原版 NpcData.onMinute:1560-1583：未成年人无家时继承父母住宅。
+            // 新生儿虽已在出生时入住母亲家，但若住宅被拆/换档丢失，这里兜底。
+            com.trhsy.sim.building.SimBuilding parentHome = findParentHome();
+            if (parentHome != null) {
+                this.assignHome(parentHome);
+                com.trhsy.sim.SimMod.LOGGER.info("[Sim] {} 继承父母住宅 {}", this.getFullName(), parentHome.blueprintName);
             }
         }
         if (this.entity == null || this.entity.worldObj == null || this.entity.worldObj.isRemote) {
@@ -704,7 +893,122 @@ public class NpcData {
         // 对应原版 NpcData.pickRandomTask() (:1669-1722)：失业市民白天并非只有「闲逛」，
         // 还会随机去商店购物 / 参观建筑 / 在家放松，状态文本随行程变化并显示在头顶。
         this.tickLeisure();
+        // 婚恋生育（原版 NpcData.onMinute:1598-1640）：夫妻同住且女方未孕时有机会受孕，
+        // 怀孕满 1.0 时生育。放在休闲之后，不干扰状态机。
+        tickPregnancy();
         this.refreshDisplay();
+    }
+
+    /**
+     * 生育推进（忠实原版 {@code NpcData.onMinute:1598-1640} / {@code TaskProcreate.onTaskComplete}）：
+     * <ul>
+     *   <li>受孕：女方睡眠中 + 在自己家 + 有配偶 + 配偶也在家 + 配偶年龄 &lt; maturity+27，
+     *       每分钟 1/5 概率发起造人（原版 {@code rand(5)==4}）；</li>
+     *   <li>怀孕推进：造人成功后女方 {@code pregnancyStage += 0.1}（原版
+     *       {@code TaskProcreate.onTaskComplete} 的 1/4 概率 +0.1），累计到 1.0 足月；</li>
+     *   <li>生育：足月后找诊所（{@code FolkData.Clinic}），无则医院（{@code FolkData.Hospital}），
+     *       找到则传送到该建筑接生，找不到则母亲死亡并广播难产
+     *       （原版 {@code :1623-1639}，无医疗设施则 {@code entity.setDead()}）。</li>
+     * </ul>
+     * 主树无 Task 系统，用状态机等价替代；成年/寿命按 {@link SimRace} 种族判定，文案逐字对齐原版 lang。
+     */
+    private void tickPregnancy() {
+        if (this.birthCooldownMinutes > 0) {
+            this.birthCooldownMinutes--;
+            return;
+        }
+        // 女方（gender==1，对应原版 getSpouse 的一方）才怀孕、生育
+        if (this.getGender() != 1 || this.entity == null || this.entity.worldObj == null) {
+            return;
+        }
+        // 足月：找诊所/医院接生，找不到则难产致死（原版 :1623-1639）
+        if (this.pregnancyStage >= 1.0F) {
+            com.trhsy.sim.building.SimBuilding clinic = findBuildingByName("诊所");
+            if (clinic == null) {
+                clinic = findBuildingByName("医院");
+            }
+            if (clinic == null) {
+                // 原版 npcCode/NpcData.java:1642-1646：this.entity.func_70106_y()（setDead）
+                // + setStatus + 广播难产致死。必须走实体 setDead 而不是只标数据层 dead：
+                // 否则 EntityNpc 继续在世界里行走、仍占住宅/岗位，NpcRegistry 也不注销；
+                // 更糟的是写盘 purgeDeadNpcs 删掉数据后重载，bindLoadedNpcs 会把这具"幽灵"
+                // 带着旧 NpcData 重新塞回表，等于难产死者复活。
+                String reason = "因无医疗设施难产致死(建议修建医院/诊所)";
+                com.trhsy.sim.entity.EntityNpc ent = this.entity;
+                if (ent != null && ent.worldObj != null && !ent.worldObj.isRemote) {
+                    // EntityNpc.setDead 会同步标记 data.dead、releaseFromBuildings 并注销 NpcRegistry
+                    ent.setDead();
+                    ent.status = reason;
+                } else {
+                    // 实体未绑定（区块未加载）：至少标记数据层死亡并释放占用，与 SimNpcLifecycle 寿终兜底一致
+                    this.setDead(true);
+                    this.releaseFromBuildings();
+                }
+                SimFamilyBroadcaster.broadcast("§d[模拟城市] §f" + this.getFullName() + "::" + reason);
+                com.trhsy.sim.SimMod.LOGGER.warn("[Sim] 市民 {} 因无医疗设施难产致死", this.getFullName());
+                this.pregnancyStage = 0.0F;
+                SimWorldData.markDirty();
+                return;
+            }
+            // 传送到医疗建筑接生（原版 forceMoveToXYZ(building.livingXYZ)）
+            forceTeleport(clinic.controlX + 0.5D, clinic.controlY, clinic.controlZ + 0.5D);
+            UUID fatherId = this.getSpouseId();
+            NpcData father = fatherId == null ? null : SimWorldData.npcs().get(fatherId);
+            int born = SimPopulationGrowth.spawnChildNpc(this.entity.worldObj, this, father);
+            if (born > 0) {
+                this.pregnancyStage = 0.0F;
+                this.birthCooldownMinutes = 20;
+                if (this.entity != null) {
+                    this.entity.status = "刚生了个宝宝"; // container.sim.folk_data_a_baby
+                }
+                SimFamilyBroadcaster.broadcast("§d[模拟城市] §f" + this.getFullName()
+                        + "::刚生了个宝宝");
+            }
+            return;
+        }
+        // 受孕前提：睡眠中 + 在自己家 + 配偶健在且在同住（原版 TaskSleep + isAtBuilding(home)）
+        if (this.state != NpcState.SLEEPING || this.homeBuildingId == null) {
+            return;
+        }
+        UUID spouseId = this.getSpouseId();
+        if (spouseId == null) {
+            return;
+        }
+        NpcData spouse = SimWorldData.npcs().get(spouseId);
+        if (spouse == null || spouse.isDead() || spouse.getGender() == 1
+                || spouse.getHomeBuildingId() == null
+                || !this.homeBuildingId.equals(spouse.getHomeBuildingId())) {
+            return;
+        }
+        // 原版 TaskProcreate.onTaskComplete：spouse.age < spouse.race.maturity + 27（人类 18+27=45）
+        if (spouse.getAge() >= spouse.getMaturityAge() + 27) {
+            return;
+        }
+        java.util.Random rnd = new java.util.Random();
+        // 原版 onMinute 1/5 发起造人 + onTaskComplete 1/4 成功 +0.1；主树无 Task，合并为一次抽取
+        if (rnd.nextInt(5) == 4 && rnd.nextInt(4) == 3) {
+            this.pregnancyStage = Math.min(1.0F, this.pregnancyStage + 0.1F);
+            if (this.pregnancyStage < 1.0F) {
+                if (this.entity != null) {
+                    this.entity.status = "想要个宝宝"; // container.sim.folk_data_Trying_baby
+                }
+                SimFamilyBroadcaster.broadcast("§d[模拟城市] §f好消息！" + spouse.getFullName()
+                        + "和" + this.getFullName() + "正在怀孩子！");
+            }
+        }
+    }
+
+    /** 按蓝图名查已建成建筑（原版 {@code ModSimLoader.getBuildingByName}）。 */
+    private static com.trhsy.sim.building.SimBuilding findBuildingByName(String name) {
+        if (name == null) {
+            return null;
+        }
+        for (com.trhsy.sim.building.SimBuilding b : com.trhsy.sim.building.BuildingManager.all()) {
+            if (name.equals(b.blueprintName)) {
+                return b;
+            }
+        }
+        return null;
     }
 
     /**
@@ -1018,6 +1322,8 @@ public class NpcData {
         this.workBoxType = -1;
         this.courierStep = 0;
         this.courierTargetIndex = 0;
+        this.courierStatus = "";
+        this.jobStatus = "";
         // 快递员背包里的物品掉落在市民当前位置（避免凭空消失）
         if (!this.carried.isEmpty() && this.entity != null
                 && this.entity.worldObj != null && !this.entity.worldObj.isRemote) {
@@ -1115,11 +1421,19 @@ public class NpcData {
         tag.setInteger("gender", this.gender);
         tag.setString("skin", this.skin);
         tag.setInteger("age", this.age);
+        tag.setString("race", this.race.name());
+        tag.setString("trait1", this.trait1 == null ? "" : this.trait1.name());
+        tag.setString("trait2", this.trait2 == null ? "" : this.trait2.name());
+        tag.setString("trait3", this.trait3 == null ? "" : this.trait3.name());
         tag.setDouble("hunger", this.hunger);
         tag.setBoolean("dead", this.dead);
         tag.setFloat("skillBuilding", this.skillBuilding);
         tag.setFloat("skillFarming", this.skillFarming);
         tag.setFloat("skillMining", this.skillMining);
+        tag.setInteger("terrainType", this.terrainType);
+        tag.setInteger("terrainBoxX", this.terrainBoxX);
+        tag.setInteger("terrainBoxY", this.terrainBoxY);
+        tag.setInteger("terrainBoxZ", this.terrainBoxZ);
         // 建筑接入：家 / 工作 / 工作类型 / 工作箱派遣 / 当前状态
         tag.setString("home", this.homeBuildingId == null ? "" : this.homeBuildingId.toString());
         tag.setString("work", this.workBuildingId == null ? "" : this.workBuildingId.toString());
@@ -1133,6 +1447,18 @@ public class NpcData {
         tag.setInteger("bsz", this.buildSiteZ);
         tag.setFloat("money", this.money);
         tag.setString("nstate", this.state == null ? NpcState.WANDER.name() : this.state.name());
+        // 婚恋/生育（原版 relationship| / pregnancy|）
+        tag.setFloat("pregnancy", this.pregnancyStage);
+        tag.setInteger("birthCd", this.birthCooldownMinutes);
+        NBTTagList relTag = new NBTTagList();
+        for (SimRelationship rel : this.relationships.values()) {
+            NBTTagCompound r = new NBTTagCompound();
+            r.setString("v", rel.serialize());
+            relTag.appendTag(r);
+        }
+        if (relTag.tagCount() > 0) {
+            tag.setTag("relationships", relTag);
+        }
         // 位置仅作"最后已知位置"的备份；实体位置以 MC 区块存档为准
         if (this.entity != null) {
             tag.setDouble("lastX", this.entity.posX);
@@ -1168,14 +1494,27 @@ public class NpcData {
         data.gender = tag.getInteger("gender");
         data.skin = tag.getString("skin");
         data.age = tag.getIntegerWithDefault("age", 25);
+        data.race = SimRace.byName(tag.getString("race"));
+        data.trait1 = SimTrait.byName(tag.getString("trait1"));
+        data.trait2 = SimTrait.byName(tag.getString("trait2"));
+        data.trait3 = SimTrait.byName(tag.getString("trait3"));
         // 坏档防护：NaN/Infinity 不满足常规范围检查，会污染头顶显示与饱食度判定。
         double loadedHunger = tag.getDouble("hunger");
-        data.hunger = (Double.isNaN(loadedHunger) || Double.isInfinite(loadedHunger))
-                ? 100.0D : Math.max(0.0D, Math.min(100.0D, loadedHunger));
+        // 旧档 0~100 制自动归一到原版 0~10 制；NaN/Infinity 回落到默认 10.0。
+        if (Double.isNaN(loadedHunger) || Double.isInfinite(loadedHunger)) {
+            data.hunger = 10.0D;
+        } else {
+            double h = loadedHunger > 10.0D ? loadedHunger / 10.0D : loadedHunger;
+            data.hunger = Math.max(0.0D, Math.min(10.0D, h));
+        }
         data.dead = tag.getBoolean("dead");
         data.skillBuilding = finiteSkill(tag, "skillBuilding");
         data.skillFarming = finiteSkill(tag, "skillFarming");
         data.skillMining = finiteSkill(tag, "skillMining");
+        data.terrainType = tag.getInteger("terrainType");
+        data.terrainBoxX = tag.getInteger("terrainBoxX");
+        data.terrainBoxY = tag.getInteger("terrainBoxY");
+        data.terrainBoxZ = tag.getInteger("terrainBoxZ");
         String home = tag.getString("home");
         data.homeBuildingId = home.isEmpty() ? null : UUID.fromString(home);
         String work = tag.getString("work");
@@ -1191,6 +1530,21 @@ public class NpcData {
         float loadedMoney = tag.getFloat("money");
         data.money = (Float.isNaN(loadedMoney) || Float.isInfinite(loadedMoney) || loadedMoney < 0.0F)
                 ? 0.0F : loadedMoney;
+        // 婚恋/生育读档（坏档防护：NaN/越界回退 0）
+        float loadedPreg = tag.getFloat("pregnancy");
+        data.pregnancyStage = (Float.isNaN(loadedPreg) || Float.isInfinite(loadedPreg))
+                ? 0.0F : Math.max(0.0F, Math.min(1.0F, loadedPreg));
+        data.birthCooldownMinutes = Math.max(0, tag.getInteger("birthCd"));
+        if (tag.hasKey("relationships")) {
+            NBTTagList rl = (NBTTagList) tag.getTag("relationships");
+            for (int i = 0; i < rl.tagCount(); i++) {
+                NBTTagCompound r = (NBTTagCompound) rl.tagAt(i);
+                SimRelationship rel = SimRelationship.deserialize(data.id, r.getString("v"));
+                if (rel != null) {
+                    data.relationships.put(rel.getOther(), rel);
+                }
+            }
+        }
         try {
             data.state = NpcState.valueOf(tag.getString("nstate"));
         } catch (Exception e) {
@@ -1274,7 +1628,8 @@ public class NpcData {
     }
 
     public void setHunger(double hunger) {
-        this.hunger = hunger;
+        this.hunger = (Double.isNaN(hunger) || Double.isInfinite(hunger))
+                ? 10.0D : Math.max(0.0D, Math.min(10.0D, hunger));
     }
 
     public boolean isDead() {

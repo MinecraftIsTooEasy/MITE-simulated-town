@@ -38,6 +38,16 @@ public final class BuildJobManager {
         return new ArrayList<>(JOBS);
     }
 
+    /** 按锚点查找进行中的任务（供 {@code EntityConBox} 自检绑定）。 */
+    public static BuildJob activeJobAt(int x, int y, int z) {
+        for (BuildJob j : JOBS) {
+            if (!j.done && j.anchorX == x && j.anchorY == y && j.anchorZ == z) {
+                return j;
+            }
+        }
+        return null;
+    }
+
     /**
      * 开始一个建筑任务（取代原先"一锤子买卖"的 {@link BuildingPlacer#build}）。
      *
@@ -110,6 +120,16 @@ public final class BuildJobManager {
         }
 
         JOBS.add(job);
+        // 原版 EntityConBox：建筑师在场时生成悬浮构建箱（无碰撞、显示施工进度）
+        if (!world.isRemote && !job.builderName.isEmpty()) {
+            com.trhsy.sim.entity.EntityConBox conBox = new com.trhsy.sim.entity.EntityConBox(
+                    world, bx, by, bz, bp.name);
+            try {
+                world.spawnEntityInWorld(conBox);
+            } catch (Throwable ignored) {
+                // 表现实体失败不影响施工任务
+            }
+        }
         SimWorldData.markDirty();
         // 诊断埋点：服务端日志确认收到建造申请并成功开建
         SimMod.LOGGER.info("[Sim] 玩家 {} 在 ({},{},{}) 开建蓝图「{}」（成本 {}，建筑师 {}，当前任务数 {}）",

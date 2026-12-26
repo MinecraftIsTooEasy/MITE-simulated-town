@@ -1,0 +1,73 @@
+# gradle
+
+.gradle/
+build/
+out/
+classes/
+
+# eclipse
+
+*.launch
+
+# idea
+
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# vscode
+
+.settings/
+.vscode/
+bin/
+.classpath
+.project
+
+# macos
+
+*.DS_Store
+
+# fabric
+
+run/
+
+# java
+
+hs_err_*.log
+replay_*.log
+*.hprof
+*.jfr
+
+# local build deps, IDE workspace, backups and test runs
+
+/.local-jars/
+/.workbuddy/
+/sim_backup/
+/run-test/
+/fml142/
+/fish-example-mod-fml1.4.2/
+/fish-example-mod-fml1.4.2.rar
+
+# local scratch / audit / capture artifacts (not part of the source tree)
+
+/_*/
+/_tin_showcase.rar
+/assets/
+/docs/
+/tools/
+/achievement/
+/pers/
+/net/
+/net.minecraft.*/
+/_*.log
+/_*.png
+/_*.txt
+/_*.html
+/_*.miora
+/_regress_chat*
+/build_err.log
+/pack.png
+/pack.mcmeta
+/font.txt
+/修复问题.miora

@@ -8,7 +8,11 @@
 		"MinecraftServerMixin",
 		"BiomeDecoratorMixin",
 		"WorldGenMinableMixin",
-		"GuiIngameHudMixin"
+		"GuiIngameHudMixin",
+		"ItemBucketMixin"
+	],
+	"client": [
+		"EntityRendererMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

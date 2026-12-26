@@ -2,8 +2,12 @@ package com.trhsy.sim.entity;
 
 import com.trhsy.sim.SimMod;
 import com.trhsy.sim.npc.NpcData;
+import com.trhsy.sim.network.SimNetwork;
+import com.trhsy.sim.network.packets.C2SOpenFolkGui;
 import net.minecraft.EntityCreature;
+import net.minecraft.EntityPlayer;
 import net.minecraft.IAnimals;
+import net.minecraft.ItemStack;
 import net.minecraft.NBTTagCompound;
 import net.minecraft.Packet24MobSpawn;
 import net.minecraft.World;
@@ -107,6 +111,8 @@ public class EntityNpc extends EntityCreature implements IAnimals {
     private static final int DW_HUNGER = 27;
     private static final int DW_AGE = 28;
     private static final int DW_MATURITY = 29;
+    /** 原版 {@code folk.holding} 手持物 itemID（-1=空手）。 */
+    private static final int DW_HOLDING = 30;
 
     /** 服务端：上一次写入的显示数据签名，避免每秒都打元数据包。 */
     private String lastDisplaySignature = "";
@@ -164,6 +170,7 @@ public class EntityNpc extends EntityCreature implements IAnimals {
         this.dataWatcher.addObject(DW_HUNGER, com.trhsy.sim.npc.SimNpcText.HUNGER_FULL);
         this.dataWatcher.addObject(DW_AGE, Integer.valueOf(com.trhsy.sim.npc.SimNpcText.MATURITY_AGE));
         this.dataWatcher.addObject(DW_MATURITY, Integer.valueOf(com.trhsy.sim.npc.SimNpcText.MATURITY_AGE));
+        this.dataWatcher.addObject(DW_HOLDING, Integer.valueOf(-1));
     }
 
     /**
@@ -202,6 +209,8 @@ public class EntityNpc extends EntityCreature implements IAnimals {
         this.dataWatcher.updateObject(DW_HUNGER, safe(data.getHungerText()));
         this.dataWatcher.updateObject(DW_AGE, Integer.valueOf(data.getAge()));
         this.dataWatcher.updateObject(DW_MATURITY, Integer.valueOf(data.getMaturityAge()));
+        this.dataWatcher.updateObject(DW_HOLDING, Integer.valueOf(
+                com.trhsy.sim.npc.SimNpcText.holdingFor(data.getJobTitle(), data.getWorkBoxType())));
     }
 
     private static String safe(String s) {
@@ -243,6 +252,14 @@ public class EntityNpc extends EntityCreature implements IAnimals {
             return this.dataWatcher.getWatchableObjectInt(DW_MATURITY);
         } catch (Throwable ignored) {
             return com.trhsy.sim.npc.SimNpcText.MATURITY_AGE;
+        }
+    }
+
+    public int displayHolding() {
+        try {
+            return this.dataWatcher.getWatchableObjectInt(DW_HOLDING);
+        } catch (Throwable ignored) {
+            return -1;
         }
     }
 
@@ -311,6 +328,21 @@ public class EntityNpc extends EntityCreature implements IAnimals {
     @Override
     protected boolean isAIEnabled() {
         return true;
+    }
+
+    /**
+     * 右键市民：客户端发 C2S 请求，服务端组装 GuiFolk 展示数据推回（对齐原版
+     * {@code EntityNpc.rightClickMouse} → {@code PacketOpenFolkGui}）。
+     *
+     * <p>只拦截客户端右键；服务端侧返回 false 让原版交互流程继续（不消费）。</p>
+     */
+    @Override
+    public boolean onEntityRightClicked(EntityPlayer player, ItemStack itemStack) {
+        if (this.worldObj != null && this.worldObj.isRemote) {
+            SimNetwork.sendToServer(new C2SOpenFolkGui(this.entityId));
+            return true;
+        }
+        return false;
     }
 
     @Override

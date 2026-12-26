@@ -45,6 +45,7 @@ public final class SimEventRIC {
                 // 恒为空，C2SBuildBlueprint 拿序号 0 就被判越界，所有建筑盒请求一律被拒。
                 // 必须在服务端启动完成、方块表已注册后把蓝图载进来（与存档 BuildJob 恢复同源）。
                 BlueprintRegistry.ensureLoaded();
+                com.trhsy.sim.config.SimServerConfig.load();
                 SimMod.LOGGER.info("[Sim] 服务端蓝图已就绪：{} 个", BlueprintRegistry.all().size());
                 SimNpcRebuildScheduler.reset();
                 SimSaveScheduler.reset();

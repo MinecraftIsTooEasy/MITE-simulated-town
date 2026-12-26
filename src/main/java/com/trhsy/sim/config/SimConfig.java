@@ -186,6 +186,77 @@ public final class SimConfig {
         return readBool(folkTalkingEnglishProvider, DEFAULT_FOLK_TALKING_ENGLISH);
     }
 
+    // ------------------------------------------------------------ 服务端权威同步（原版 SimConfigSync）
+
+    /** 服务端下发的 3 张自定义姓名表（null = 用 NpcNames 原版默认表）。 */
+    private static String[] serverMaleNames;
+    private static String[] serverFemaleNames;
+    private static String[] serverSurnames;
+
+    public static String[] serverMaleNames() { return serverMaleNames; }
+    public static String[] serverFemaleNames() { return serverFemaleNames; }
+    public static String[] serverSurnames() { return serverSurnames; }
+
+    /**
+     * 玩家登录时由 {@code S2CSimConfigSync} 调用，用服务端权威值覆盖客户端取值来源。
+     *
+     * <p>顺序与 {@link SimServerConfig#snapshot()} 一致：
+     * npcNameStyle, populationLimit, lumberArea, folkTalking, expensiveRecipes,
+     * materialReminder, stopRain, maleNames, femaleNames, surnames。</p>
+     */
+    public static void applyServerSync(String[] values) {
+        if (values == null || values.length < 10) {
+            return;
+        }
+        final String style = values[0];
+        final int pop = parseInt(values[1], DEFAULT_POPULATION_LIMIT);
+        final int lumber = parseInt(values[2], DEFAULT_LUMBER_AREA);
+        final boolean talk = parseBool(values[3], DEFAULT_FOLK_TALKING);
+        final boolean expensive = parseBool(values[4], DEFAULT_EXPENSIVE_RECIPES);
+        final int remind = parseInt(values[5], DEFAULT_MATERIAL_REMINDER);
+        final boolean rain = parseBool(values[6], DEFAULT_STOP_RAIN);
+        nameStyleProvider = () -> style;
+        populationLimitProvider = () -> pop;
+        lumberAreaProvider = () -> lumber;
+        folkTalkingProvider = () -> talk;
+        expensiveRecipesProvider = () -> expensive;
+        materialReminderProvider = () -> remind;
+        stopRainProvider = () -> rain;
+        serverMaleNames = parseTable(values[7]);
+        serverFemaleNames = parseTable(values[8]);
+        serverSurnames = parseTable(values[9]);
+    }
+
+    private static String[] parseTable(String raw) {
+        if (raw == null || raw.trim().isEmpty()) {
+            return null;
+        }
+        String[] parts = raw.split("[,，;；]");
+        java.util.List<String> list = new java.util.ArrayList<String>();
+        for (String p : parts) {
+            String s = p.trim();
+            if (!s.isEmpty()) {
+                list.add(s);
+            }
+        }
+        return list.isEmpty() ? null : list.toArray(new String[0]);
+    }
+
+    private static int parseInt(String s, int def) {
+        try {
+            return Integer.parseInt(s.trim());
+        } catch (Throwable t) {
+            return def;
+        }
+    }
+
+    private static boolean parseBool(String s, boolean def) {
+        if (s == null || s.trim().isEmpty()) {
+            return def;
+        }
+        return Boolean.parseBoolean(s.trim());
+    }
+
     // ------------------------------------------------------------ 小工具
 
     private static boolean readBool(Supplier<Boolean> provider, boolean fallback) {

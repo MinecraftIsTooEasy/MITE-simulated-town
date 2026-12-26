@@ -64,7 +64,8 @@ public final class SimEconomy {
         if (SimData.gameMode == SimData.MODE_CREATIVE) {
             return money;
         }
-        if (amount <= 0.0F) {
+        // 与 add()/set() 同一口径：NaN 不满足 <= 0 判断，会直接污染余额并写进存档。
+        if (Float.isNaN(amount) || Float.isInfinite(amount) || amount <= 0.0F) {
             return money;
         }
         money += amount;
@@ -84,7 +85,7 @@ public final class SimEconomy {
         if (SimData.gameMode == SimData.MODE_CREATIVE) {
             return money;
         }
-        if (amount <= 0.0F) {
+        if (Float.isNaN(amount) || Float.isInfinite(amount) || amount <= 0.0F) {
             return money;
         }
         if (money < amount) {

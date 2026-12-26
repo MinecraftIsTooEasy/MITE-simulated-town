@@ -46,6 +46,12 @@ public final class SimBuilding {
     public int controlY;
     public int controlZ;
 
+    /** 施工锚点（控制箱所在格）与朝向，用于拆除时按蓝图精确清结构方块；-1=旧档无此信息。 */
+    public int anchorX = -1;
+    public int anchorY = -1;
+    public int anchorZ = -1;
+    public int dir = -1;
+
     /** 建筑包围盒（放置时统计），用于判定"NPC 是否在建筑内"。 */
     public int minX;
     public int minY;
@@ -90,6 +96,60 @@ public final class SimBuilding {
     }
 
     /** 由分类推导建筑类型（与原版保持一致：按文件夹分类决定 home / work / decorative）。 */
+    /**
+     * 拆除建筑结构方块（原版 {@code Building.demolish:256-262} 的 removeStructure 分支）。
+     *
+     * <p>新档按 {@link #anchorX}/{@link #dir} 与 {@link Blueprint#cells} 的落块公式逐格清空，
+     * 与 {@link BuildJob#tick} 的放置坐标严格对称；旧档（无锚点）按包围盒兜底。</p>
+     *
+     * @return 实际清掉的非空气方块数
+     */
+    public int demolishStructure(net.minecraft.World world) {
+        if (world == null || world.isRemote) {
+            return 0;
+        }
+        int cleared = 0;
+        Blueprint bp = BlueprintRegistry.byName(this.blueprintName);
+        if (bp != null && bp.cells != null && this.anchorX >= 0 && this.dir >= 0
+                && this.dir < BuildingPlacer.FORWARD.length) {
+            int[] f = BuildingPlacer.FORWARD[this.dir];
+            int[] r = BuildingPlacer.RIGHT[this.dir];
+            int baseX = this.anchorX + f[0];
+            int baseZ = this.anchorZ + f[1];
+            int len = bp.length;
+            int wid = bp.width;
+            for (int idx = 0; idx < bp.cells.length; idx++) {
+                int y = idx / (len * wid);
+                int rem = idx % (len * wid);
+                int z = rem / len;
+                int x = rem % len;
+                int wx = baseX + x * f[0] + z * r[0];
+                int wy = this.anchorY + y;
+                int wz = baseZ + x * f[1] + z * r[1];
+                if (world.getBlockId(wx, wy, wz) != 0) {
+                    world.setBlockToAir(wx, wy, wz);
+                    cleared++;
+                }
+            }
+        } else {
+            for (int x = this.minX; x <= this.maxX; x++) {
+                for (int y = this.minY; y <= this.maxY; y++) {
+                    for (int z = this.minZ; z <= this.maxZ; z++) {
+                        if (world.getBlockId(x, y, z) != 0) {
+                            world.setBlockToAir(x, y, z);
+                            cleared++;
+                        }
+                    }
+                }
+            }
+        }
+        if (world.getBlockId(this.controlX, this.controlY, this.controlZ) != 0) {
+            world.setBlockToAir(this.controlX, this.controlY, this.controlZ);
+            cleared++;
+        }
+        return cleared;
+    }
+
     public static String deriveType(String category, String workType) {
         if ("residential".equals(category)) {
             return "residential";
@@ -165,6 +225,10 @@ public final class SimBuilding {
         tag.setString("category", this.category);
         tag.setString("type", this.type);
         tag.setString("workType", this.workType);
+        tag.setInteger("anchorX", this.anchorX);
+        tag.setInteger("anchorY", this.anchorY);
+        tag.setInteger("anchorZ", this.anchorZ);
+        tag.setInteger("dir", this.dir);
         tag.setInteger("cx", this.controlX);
         tag.setInteger("cy", this.controlY);
         tag.setInteger("cz", this.controlZ);
@@ -202,6 +266,10 @@ public final class SimBuilding {
         this.category = tag.getString("category");
         this.type = tag.getString("type");
         this.workType = tag.getString("workType");
+        this.anchorX = tag.getIntegerWithDefault("anchorX", -1);
+        this.anchorY = tag.getIntegerWithDefault("anchorY", -1);
+        this.anchorZ = tag.getIntegerWithDefault("anchorZ", -1);
+        this.dir = tag.getIntegerWithDefault("dir", -1);
         this.controlX = tag.getInteger("cx");
         this.controlY = tag.getInteger("cy");
         this.controlZ = tag.getInteger("cz");

@@ -1,0 +1,319 @@
+plugins {
+    id 'fml-loom' version '0.1'
+    id 'maven-publish'
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+    // The name of the generated JAR file.
+    // 用 gradle.properties 里的 archives_base_name（已转义成 [模拟城市]simulated-town）
+    archivesName = project.findProperty('archives_base_name') ?: 'simulated-town'
+}
+
+repositories {
+    // Add repositories to retrieve artifacts from in here.
+    // You should only use this when depending on other mods because
+    // Loom adds the essential maven repositories to download Minecraft and libraries from automatically.
+    // See https://docs.gradle.org/current/userguide/declaring_repositories.html
+    // for more information about repositories.
+    maven {
+        name = "Spongepowered"
+        url = "https://repo.spongepowered.org/repository/maven-public/"
+    }// Dependency library(FastUtil, Gson, etc) download source
+    maven {
+        name = "ModdedMITE"
+        url = "https://maven.limingzxc.top/repository/maven-public/"
+    }// Mods & Loaders download source
+}
+
+configurations {
+    fml
+}
+
+dependencies {
+    // To change the versions see the gradle.properties file
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+
+    implementation("it.unimi.dsi:fastutil:8.5.12")
+    implementation("com.google.code.gson:gson:2.11.0")
+
+    // ⚠ 2026-12-18：三个依赖从 Maven 坐标改为本地 jar（.local-jars/），不再走 maven.limingzxc.top。
+    // 根因：configure 阶段解析 FishModLoader:3.4.2 时要从该站下 10.8MB jar，代理下卡死
+    //      （_build_e1e4e5.log 只有 4 行，停在 "Configure project :"）。
+    // 三个 jar 都从官方 GitHub Release 下载，并用 api.github.com 的 digest 校验过 SHA-256：
+    //   FishModLoader-3.4.2.jar   10,896,313 B  sha256=991b5dff63d357b7931c4e68487af78883e6c6ccb2b68dbaba7e8afff5b86fcb
+    //   ManyLib-2.3.0.jar            313,986 B  sha256=be8e303ddda4cbbffa8778446ff209ac1cc5a56b65d55e3015b18e9256bdc61e
+    //   RustedIronCore-1.5.5.jar     580,768 B  zip 完整；GitHub 无 1.5.5 release，取自 maven
+    // fml configuration 保留：loom 的 setFML() 从它取 jar 文件。
+    fml files('.local-jars/FishModLoader-3.4.2.jar')
+    implementation files('.local-jars/FishModLoader-3.4.2.jar')
+
+    // The most basic dependency library mod, with a status similar to Fabric API
+    // 提供 Glacier 注册 API 与 1.8+ 风格的 JSON 模型 / 方块状态系统
+    implementation files('.local-jars/RustedIronCore-1.5.5.jar')
+
+    // MaLiLib 的 MITE 移植：GUI 控件框架 / 配置框架 / 快捷键 / 存档进度保存 / 拼音搜索
+    //
+    // ⚠ 必须是 compileOnly，不能是 implementation（2026-10-06 服务端加载审计）：
+    //   ① ManyLib 是**纯客户端**库（内部 import net.minecraft.GuiScreen 等服务端不存在的类）；
+    //   ② 用 implementation 会让 ManyLib 成为服务端运行时依赖 ⇒ 专用服务器上它不在 mods 里
+    //      就会 NoClassDefFoundError；
+    //   ③ 它自己的传递依赖（Neodymium/FPSPlus/ModMenu/ExtraGui）也会被拖进依赖树，离线构建直接失败。
+    // 代码里所有 ManyLib 引用都在 client 入口链上（SimClient → SimConfigs），
+    // 且 SimConfigs.register() 已被 Class.forName 守卫，服务端不触碰。
+    compileOnly files('.local-jars/ManyLib-2.3.0.jar')
+
+    // To add strong dependencies, use "implementation" like above
+    // To compile mod integrations(e.g. ModMenu), use "compileOnly"
+    // To add mods for running client, use "localRuntime"
+}
+
+def fmlResolvedFile = configurations.fml.files.iterator().next()
+
+loom {
+    accessWidenerPath = file("src/main/resources/sim.accesswidener")
+    mergedMinecraftJar()
+    setFML(fmlResolvedFile)
+    dependencies.add("mappings", fmlMCPMappings())
+    mods {
+        "sim" {
+            sourceSet sourceSets.main
+//            sourceSet sourceSets.client
+//            sourceSet sourceSets.server
+//            For modules in the ’src‘ directory, only the main module is required by default
+        }
+    }
+    runs {
+        client {
+            String name = project.username
+            String width = project.screen_width
+            String height = project.screen_height
+            programArgs "--userProperties", "{}", "--username", name, "--session", "a.a.a.a", "--width", width, "--height", height
+        }
+// ⚠ 服务端加载验证任务（2026-10-06 新增）
+//
+// 为什么必须有：用户明确要求 mod **绝对支持服务端加载**。静态推理查不干净——
+// 我们这个模组把 RenderNpc / GuiXXX 全放在 com.trhsy.sim.client 包里，但它们 import 的
+// 是 net.minecraft.RenderBiped / GuiScreen 之类**根包**类（MITE 不分 net.minecraft.client 子包，
+// "客户端专属"只体现在"服务端 jar 里没有这些类"）。光看包名完全看不出风险。
+//
+// `./gradlew runServer` 会真起一个专用服务端：mod 若引用了服务端不存在的类，
+// 一定会在 mod 初始化/方块物品注册阶段抛 NoClassDefFoundError / ClassNotFoundException。
+// 这是唯一有说服力的验证方式，别用"看起来没引用 client 包"糊弄过去。
+        server {
+            programArgs "--nogui"
+        }
+// ⚠ 双开实测配置（2026-12-20）：client 与 server 共用默认 run/ 会互相覆盖
+// logs/latest.log、world 存档、options.txt、server.properties。
+// 这里给两边各自独立 runDir，可同时启动：先 runTestServer，再 runTestClient。
+// 客户端 options.txt 必须是 zh_CN + forceUnicodeFont:true，否则收到中文聊天时
+// 原版 FontRenderer.getCharWidth 用 256 项 charWidth 表渲染中文会数组越界崩溃。
+        testClient {
+            client()
+            runDir 'run-test/client'
+            programArgs "--userProperties", "{}", "--username", "Dev", "--session", "a.a.a.a", "--width", "854", "--height", "480"
+        }
+        testServer {
+            server()
+            runDir 'run-test/server'
+            programArgs "--nogui"
+        }
+    }
+}
+
+processResources {
+    inputs.property "version", project.version
+
+    filesMatching("fml.mod.json") {
+        expand "version": project.version
+    }
+}
+
+// ⚠⚠⚠ 2026-10-07：.lang → .json 自动转换（构建期）
+//
+// 【根因】FishModLoader 的 mixin `LanguageLoaderTrans` **完全替换**了 MITE 的
+// `Locale.loadLocaleDataFiles`，改成只读 `lang/<locale>.json`（字节码实证：常量池里是
+// `lang/%s.json`，解析走 `JsonParser` + `JsonObject.entrySet()`）。**`.lang` 根本不读。**
+// 我们此前所有翻译都只写了 `assets/sim/lang/*.lang`，于是**一份都没被加载**——
+// 这就是"方块名/物品栏全是英文"的真正根因（不是键写错，键全是对的）。
+// 哨兵实测：往 en_US.json 写 ZH_PROBE_TAB，`I18n.getString` 原样返回 → json 链路通。
+//
+// 【为什么保留 .lang】`.lang` 仍作为**可编辑源文件**（好读、好 diff、带注释），
+// 构建时自动转成 `.json` 打进 jar。两者并存不会冲突：FML 只读 json，原版只读 lang。
+// 【以后改翻译的流程】只改 `src/main/resources/assets/sim/lang/*.lang`，构建会自动生成 json。
+tasks.register('langToJson') {
+    description = '把 assets/sim/lang/*.lang 转成 FML 真正认的 *.json'
+    group = 'build'
+    def langDir = file('src/main/resources/assets/sim/lang')
+    inputs.dir(langDir).withPropertyName('langDir')
+    outputs.dir(layout.buildDirectory.dir('generated/sim/lang')).withPropertyName('outDir')
+    doLast {
+        def outDir = layout.buildDirectory.dir('generated/sim/lang').get().asFile
+        outDir.mkdirs()
+        // 每次全量重算，避免残留已删除的键
+        project.delete(outDir.listFiles()?.findAll { it.name.endsWith('.json') } ?: [])
+        def n = 0
+        langDir.listFiles()?.sort { it.name }?.each { f ->
+            if (!f.name.endsWith('.lang')) return
+            def locale = f.name - '.lang'
+            def pairs = new LinkedHashMap<String, String>()
+            f.eachLine('UTF-8') { line ->
+                def s = line.trim()
+                if (!s || s.startsWith('#')) return          // 注释行
+                def i = s.indexOf('=')
+                if (i <= 0) return
+                def k = s.substring(0, i).trim()
+                def v = s.substring(i + 1).trim()
+                if (k) pairs.put(k, v)
+            }
+            def sb = new StringBuilder('{\n')
+            def i = 0
+            pairs.each { k, v ->
+                // JSON 转义：反斜杠、双引号、换行、控制字符
+                def esc = v.replace('\\', '\\\\')
+                        .replace('"', '\\"')
+                        .replace('\n', '\\n')
+                        .replace('\r', '\\r')
+                        .replace('\t', '\\t')
+                sb.append('  "').append(k.replace('\\', '\\\\').replace('"', '\\"')).append('": "')
+                        .append(esc).append('"')
+                if (++i < pairs.size()) sb.append(',')
+                sb.append('\n')
+            }
+            sb.append('}\n')
+            new File(outDir, "${locale}.json").setText(sb.toString(), 'UTF-8')
+            logger.lifecycle("[langToJson] ${locale}.lang (${pairs.size()} 键) -> ${locale}.json")
+            n++
+        }
+        if (n == 0) throw new GradleException('langToJson：未找到任何 .lang 源文件')
+    }
+}
+
+// 让 jar 把生成的 json 一起打进去。
+// ⚠ 踩坑：把目录挂到 `sourceSets.main.output.dir` **不会**被 jar 打进包（实测 700 entries 里没有 json）。
+// 正确做法：让 processResources 把生成物拷进它自己的输出目录，jar 自然会带上。
+tasks.named('processResources') { dependsOn('langToJson') }
+tasks.named('processResources') {
+    from(layout.buildDirectory.dir('generated/sim')) {
+        into 'assets/sim'
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    // 源码含中文注释/文案，必须固定 UTF-8，否则在默认 GBK 的 Windows 上会乱码
+    it.options.encoding = 'UTF-8'
+    it.options.release = 17
+}
+
+java {
+    // Loom will automatically attach sourcesJar to a RemapSourcesJar task and to the "build" task
+    // if it is present.
+    // If you remove this line, sources will not be generated.
+    withSourcesJar()
+
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+jar {
+    inputs.property "archivesName", project.base.archivesName
+
+    from("LICENSE") {
+        rename { "${it}_${inputs.properties.archivesName}"}
+    }
+}
+
+// ---------------------------------------------------------------- 自动部署
+// 每次构建成功后，把新 jar 自动复制到实测客户端的 mods 目录（覆盖旧版），
+// 无需手动搬运。实测客户端位置：D:\模拟城市移植客户端\.minecraft\versions\1.6.4-MITE\mods\
+def simTestModsDir = new File('D:/模拟城市移植客户端/.minecraft/versions/1.6.4-MITE/mods')
+
+// 精确判断一个 jar 是否为本模组（按 fml.mod.json 的 mod id 匹配，避免误删其它模组）
+def isSimModJar(File f) {
+    if (f == null || !f.isFile() || !f.name.toLowerCase().endsWith('.jar')) return false
+    try {
+        def z = new java.util.zip.ZipFile(f)
+        try {
+            def e = z.getEntry('fml.mod.json')
+            if (e == null) return false
+            def txt = z.getInputStream(e).getText('UTF-8')
+            return (txt =~ /"id"\s*:\s*"sim"/).find()
+        } finally {
+            z.close()
+        }
+    } catch (Exception ex) {
+        return false
+    }
+}
+
+tasks.register('deployTest', Copy) {
+    dependsOn tasks.named('jar')
+    onlyIf { simTestModsDir.isDirectory() }   // 客户端不存在时静默跳过
+
+    doFirst {
+        // 部署铁律：
+        // 1) 部署前，把 mods 里所有"旧的本模组 jar"先备份到 mods/ 之外（可回滚）；
+        // 2) 并移出 mods —— 否则改名/升版本后新旧两个 jar 都带 mod id "sim"，
+        //    会触发 FML "Duplicate mod id sim" 直接拒绝启动（2026-10-05 踩过的坑）。
+        def newJar = tasks.named('jar').flatMap { it.archiveFile }.get().asFile
+        simTestModsDir.listFiles().each { f ->
+            // 注意：不要加 f.name != newJar.name 的判定——版本号未变时新旧 jar 同名，
+            // 该判定会让"覆盖前备份"被跳过、旧 jar 直接被覆盖（2026-10-28 踩坑）。
+            // doFirst 在 Copy 之前执行，此时 mods 里只有旧 jar，全部备份并移出即可。
+            if (isSimModJar(f)) {
+                def backupDir = new File(simTestModsDir.parentFile.parentFile.parentFile.parentFile, 'sim_backup')
+                backupDir.mkdirs()
+                def stamp = new java.text.SimpleDateFormat('yyyyMMdd_HHmmss').format(new Date())
+                def target = new File(backupDir, "simulated-town-${stamp}.jar")
+                java.nio.file.Files.copy(f.toPath(), target.toPath(),
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                println "[Sim] 已备份旧 sim jar: ${f.name} -> ${target}"
+                f.delete()
+                println "[Sim] 已移出旧 sim jar（避免重复 mod id）: ${f.name}"
+            }
+        }
+    }
+
+    from(tasks.named('jar').flatMap { it.archiveFile })
+    into(simTestModsDir)
+    doLast {
+        println "[Sim] 已部署到实测客户端: ${simTestModsDir}"
+    }
+}
+
+tasks.named('build') {
+    finalizedBy 'deployTest'
+}
+
+// configure the maven publication
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            // Maven 坐标不允许中文/方括号，固定用 ASCII（jar 文件名的中文显示不受影响）
+            artifactId = 'simulated-town'
+            from components.java
+        }
+    }
+
+    // See https://docs.gradle.org/current/userguide/publishing_maven.html for information on how to set up publishing.
+    repositories {
+        // Add repositories to publish to here.
+        // Notice: This block does NOT have the same function as the block in the top level.
+        // The repositories here will be used for publishing your artifact, not for
+        // retrieving dependencies.
+
+        // Default Maven Central.
+        maven {
+            name = "ModdedMITE"
+            url = uri("https://maven.limingzxc.top/repository/maven-releases/")
+            credentials {
+                // Read only from gradle.properties (user level, your gradle_home)
+                username = project.findProperty("nexusUsername")
+                password = project.findProperty("nexusPassword")
+            }
+        }
+    }
+}

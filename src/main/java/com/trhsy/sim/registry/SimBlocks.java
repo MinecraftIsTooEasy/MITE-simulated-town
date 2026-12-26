@@ -85,6 +85,14 @@ public final class SimBlocks {
     public static final Block SPECIAL = new BlockSpecial(IdUtil.getNextBlockID());
     /** 标记棒（城市规划标记点；标记管理 GUI 见 T8） */
     public static final Block MARKER = new BlockMarker(IdUtil.getNextBlockID());
+    /** 风车（静止态；2 格自动熔炼，矿石额外 9 粒） */
+    public static final com.trhsy.sim.block.BlockWindmill WINDMILL =
+            new com.trhsy.sim.block.BlockWindmill(IdUtil.getNextBlockID(), false);
+    /** 风车（燃烧态；与静止态共享 TileEntity） */
+    public static final com.trhsy.sim.block.BlockWindmill WINDMILL_ACTIVE =
+            new com.trhsy.sim.block.BlockWindmill(IdUtil.getNextBlockID(), true);
+    /** 牛奶流体（原版 BlockMilk / FluidMilk；玩家实际通过牛奶桶放置，物品形态不进创造栏） */
+    public static final Block MILK = new com.trhsy.sim.block.BlockMilk(IdUtil.getNextBlockID());
 
     private SimBlocks() {
     }
@@ -128,7 +136,15 @@ public final class SimBlocks {
         // 刻意不注册 SPECIAL 的物品形态：它是蓝图内部的气体占位标记，永不落入世界。
         // 见 SPECIAL 字段的注释。
         event.registerItemBlock(SimMod.MOD_ID, MARKER);
+        event.registerItemBlock(SimMod.MOD_ID, WINDMILL);
+        // ⚠ 燃烧态也必须注册物品形态：MITE Block.validate() 会对每个方块构造
+        // new ItemStack(this) 并调 getItem().isBlock()，缺物品形态直接 NPE 崩启动
+        event.registerItemBlock(SimMod.MOD_ID, WINDMILL_ACTIVE);
+        // 流体同样必须有物品形态过 MITE Block.validate()；实际放置走 ItemBucketMilk，
+        // 因此从创造栏隐藏这个内部 ItemBlock（原版流体亦无独立方块物品）。
+        event.registerItemBlock(SimMod.MOD_ID, MILK);
+        net.minecraft.Item.itemsList[MILK.blockID].setCreativeTab(null);
 
-        SimMod.LOGGER.info("[Sim] 已注册 {} 个方块", 14);
+        SimMod.LOGGER.info("[Sim] 已注册 {} 个方块", 17);
     }
 }

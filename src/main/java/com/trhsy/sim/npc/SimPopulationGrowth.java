@@ -123,7 +123,7 @@ public final class SimPopulationGrowth {
         boolean spawnNew = true;
         for (NpcData npc : new ArrayList<>(SimWorldData.npcs().values())) {
             if (!npc.isDead() && npc.getEntity() != null) {
-                if (npc.getHomeBuildingId() == null && npc.getAge() >= ADULT_AGE) {
+                if (npc.getHomeBuildingId() == null && npc.getAge() >= npc.getMaturityAge()) {
                     spawnNew = false;
                     SimMod.LOGGER.info("[Sim] 市民 {} 已成年但无住宅，本轮不生成新市民", npc.getFullName());
                     break;
@@ -163,8 +163,8 @@ public final class SimPopulationGrowth {
         boolean englishNames = SimConfig.englishNpcNames();
         // 性别必须先落到数据层：assignRandomSkin() 读的是 data.getGender()
         data.setGender(gender);
-        // 原版 this.age = this.race.maturity —— 新市民直接成年，不生成婴儿
-        data.setAge(ADULT_AGE);
+        // 原版 this.age = this.race.maturity —— 新市民按种族直接成年，不生成婴儿
+        data.setAge(data.getMaturityAge());
 
         // 落点绕玩家找可站立格（绝不悬空，见 /sim spawn 的实测踩坑记录）
         double[] spot = SimWorldData.findSafeSpawn(world, player.posX, player.posY, player.posZ, 0);
@@ -192,5 +192,130 @@ public final class SimPopulationGrowth {
         }
         SimMod.LOGGER.info("[Sim] 新市民 {} 已生成并登记（当前市民 {} 人）",
                 data.getFullName(), SimWorldData.npcs().size());
+    }
+
+    /**
+     * 生育新生儿（原版 {@code NpcData(World, mother, father)} 等价实现）：
+     * 婴儿年龄 0、随父姓、登记与父母的双向血缘（孩子→父母 PARENT，父母→孩子 CHILD），
+     * 入住母亲住宅，落点在母亲身旁。不受人口上限约束（原版 populationLimit 只管自然生成）。
+     *
+     * @return 1=成功，0=失败（无玩家 / 母亲无实体 / 无住宅）
+     */
+    public static int spawnChildNpc(World world, NpcData mother, NpcData father) {
+        if (world == null || world.isRemote || mother == null || mother.getEntity() == null) {
+            return 0;
+        }
+        if (mother.getHomeBuildingId() == null) {
+            return 0;
+        }
+        EntityNpc baby = new EntityNpc(world);
+        NpcData data = baby.getData();
+        if (data == null) {
+            return 0;
+        }
+        int gender = RANDOM.nextInt(2);
+        boolean englishNames = SimConfig.englishNpcNames();
+        data.setGender(gender);
+        data.setAge(0); // 原版新生儿 age=0
+        // 原版 NpcData(World, mother, father):225：种族随机继承父或母一方
+        SimRace parentRace = RANDOM.nextBoolean() ? mother.getRace()
+                : (father == null ? mother.getRace() : father.getRace());
+        data.setRace(parentRace);
+        // 落点在母亲身旁（必可站立，避免悬空）
+        EntityNpc motherEntity = mother.getEntity();
+        double[] spot = SimWorldData.findSafeSpawn(world, motherEntity.posX, motherEntity.posY,
+                motherEntity.posZ, 0);
+        baby.setPosition(spot[0], spot[1], spot[2]);
+        baby.fallDistance = 0.0F;
+        // 随父姓（原版 surname = father.surname；父可能为 null 则随母姓）
+        String surname = father != null ? father.getSurname() : mother.getSurname();
+        baby.setName(NpcNames.forename(gender, englishNames, RANDOM), surname);
+        baby.assignRandomSkin();
+        world.spawnEntityInWorld(baby);
+        data.setForename(baby.getForename());
+        data.setSurname(baby.getSurname());
+        data.setSkin(baby.getSkinName());
+
+        // 血缘：原版 assignFamilyMembers → assignRelationshipsFromParent(mother/father)
+        // 建立完整亲属网（父母/兄弟姐妹/叔姑/祖父母/表亲/远亲），非仅父母两代。
+        assignRelativesFromParent(data, mother);
+        if (father != null) {
+            assignRelativesFromParent(data, father);
+        }
+        // 入住母亲住宅（原版 home = mother.home，直接加 occupant）
+        com.trhsy.sim.building.SimBuilding home =
+                com.trhsy.sim.building.BuildingManager.getById(mother.getHomeBuildingId());
+        data.assignHome(home);
+
+        SimWorldData.npcs().put(data.getId(), data);
+        SimWorldData.markDirty();
+        com.trhsy.sim.audio.SimSounds.play(world, spot[0], spot[1], spot[2],
+                com.trhsy.sim.audio.SimSounds.BIRTH, 1.0F, 1.0F);
+        SimMod.LOGGER.info("[Sim] 新生儿 {} 出生（父={} 母={} 当前市民 {} 人）",
+                data.getFullName(), father == null ? "?" : father.getFullName(),
+                mother.getFullName(), SimWorldData.npcs().size());
+        return 1;
+    }
+
+    /**
+     * 新生儿从父/母一方继承完整亲属网（忠实原版 {@code NpcData.assignRelationshipsFromParent:253-297}）。
+     * 血缘关系均双向建立：孩子一条、对方一条。addRelationship 对非 UNRELATED 是单向的，故此处显式成对添加。
+     */
+    private static void assignRelativesFromParent(NpcData child, NpcData parent) {
+        if (child == null || parent == null) {
+            return;
+        }
+        link(child, parent, SimFamily.Type.PARENT, parent, child, SimFamily.Type.CHILD);
+        for (SimRelationship rel : parent.getRelationships()) {
+            SimFamily.Type pt = rel.getFamilyType();
+            if (pt == SimFamily.Type.EXTENDED || pt == SimFamily.Type.GRANDCHILD
+                    || pt == SimFamily.Type.GRANDPARENT || pt == SimFamily.Type.PARENTSIBLING
+                    || pt == SimFamily.Type.SPOUSE) {
+                // SPOUSE 是另一位家长：由 assignRelativesFromParent(另一位) 开头建 PARENT/CHILD。
+                // 本树用 Map 每对方仅存一条关系，这里必须跳过，否则 EXTENDED 会占位挤掉 PARENT。
+                continue;
+            }
+            NpcData other = SimWorldData.npcs().get(rel.getOther());
+            if (other == null || other.getId().equals(child.getId())) {
+                continue;
+            }
+            switch (pt) {
+                case CHILD: // 父母的其它孩子 → 兄弟姐妹
+                    if (child.getRelationshipWith(other.getId()) == null) {
+                        link(child, other, SimFamily.Type.SIBLING, other, child, SimFamily.Type.SIBLING);
+                    }
+                    break;
+                case SIBLING: // 父母的兄弟姐妹 → 叔姑 / 侄
+                    if (child.getRelationshipWith(other.getId()) == null) {
+                        link(child, other, SimFamily.Type.PARENTSIBLING,
+                                other, child, SimFamily.Type.SIBLINGCHILD);
+                    }
+                    break;
+                case SIBLINGCHILD: // 父母兄弟姐妹的孩子 → 表亲
+                    if (child.getRelationshipWith(other.getId()) == null) {
+                        link(child, other, SimFamily.Type.COUSIN, other, child, SimFamily.Type.COUSIN);
+                    }
+                    break;
+                case PARENT: // 父母的父母 → 祖父母 / 孙
+                    if (child.getRelationshipWith(other.getId()) == null) {
+                        link(child, other, SimFamily.Type.GRANDPARENT,
+                                other, child, SimFamily.Type.GRANDCHILD);
+                    }
+                    break;
+                default:
+                    break;
+            }
+            // 原版末尾：仍未建立关系的远亲 → EXTENDED
+            if (child.getRelationshipWith(other.getId()) == null) {
+                link(child, other, SimFamily.Type.EXTENDED, other, child, SimFamily.Type.EXTENDED);
+            }
+        }
+    }
+
+    /** 建立一条双向血缘关系（a→b 与 b→a 各一条）。 */
+    private static void link(NpcData a, NpcData b, SimFamily.Type ab,
+                             NpcData x, NpcData y, SimFamily.Type xy) {
+        a.addRelationship(b.getId(), ab);
+        x.addRelationship(y.getId(), xy);
     }
 }

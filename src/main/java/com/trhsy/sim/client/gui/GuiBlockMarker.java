@@ -1,5 +1,6 @@
 package com.trhsy.sim.client.gui;
 
+import net.minecraft.I18n;
 import com.trhsy.sim.building.BlueprintRegistry;
 import com.trhsy.sim.data.SimWorldData;
 import com.trhsy.sim.marker.BlueprintCopier;
@@ -55,7 +56,7 @@ public class GuiBlockMarker extends GuiScreen {
         GuiButton copy = new GuiButton(5, cx, bottomY, 95, 20, "复制建筑");
         copy.enabled = MarkerManager.get().allSet();
         this.buttonList.add(copy);
-        this.buttonList.add(new GuiButton(0, cx + 105, bottomY, 95, 20, "完成"));
+        this.buttonList.add(new GuiButton(0, cx + 105, bottomY, 95, 20, I18n.getString("container.sim.sim_gui_BC_Done")));
     }
 
     @Override

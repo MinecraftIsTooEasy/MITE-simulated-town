@@ -59,16 +59,26 @@ public final class NpcNames {
 
     // ------------------------------------------------------------ 取值
 
-    /** 按性别与语言取一个名。{@code gender}：0=男 1=女。 */
+    /** 按性别与语言取一个名。{@code gender}：0=男 1=女；优先用服务端同步的自定义姓名表。 */
     public static String forename(int gender, boolean english, Random random) {
+        String[] custom = gender == 1
+                ? com.trhsy.sim.config.SimConfig.serverFemaleNames()
+                : com.trhsy.sim.config.SimConfig.serverMaleNames();
+        if (custom != null && custom.length > 0) {
+            return pick(custom, random);
+        }
         String[] pool = english
                 ? (gender == 1 ? EN_FEMALE : EN_MALE)
                 : (gender == 1 ? ZH_FEMALE : ZH_MALE);
         return pick(pool, random);
     }
 
-    /** 按语言取一个姓。 */
+    /** 按语言取一个姓；优先用服务端同步的自定义姓氏表。 */
     public static String surname(boolean english, Random random) {
+        String[] custom = com.trhsy.sim.config.SimConfig.serverSurnames();
+        if (custom != null && custom.length > 0) {
+            return pick(custom, random);
+        }
         return pick(english ? EN_LAST : ZH_LAST, random);
     }
 

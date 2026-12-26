@@ -495,6 +495,8 @@ public final class BuildJob {
                 BuildingPlacer.DIR_NAME[this.dir], this.placed, String.format("%.2f", cost),
                 this.builderName.isEmpty() ? "无（玩家自建）" : this.builderName);
 
+        com.trhsy.sim.audio.SimSounds.play(world, this.anchorX + 0.5, this.anchorY + 0.5, this.anchorZ + 0.5,
+                com.trhsy.sim.audio.SimSounds.CONSTRUCTION, 1.0F, 1.0F);
         notify(world, String.format(
                 "§a[模拟城市] §f「§e%s§f」建造完成！§7（建筑盒不会被覆盖，可继续放新建筑盒开建下一栋）", bp.name));
         boolean creative = com.trhsy.sim.SimData.gameMode == com.trhsy.sim.SimData.MODE_CREATIVE;

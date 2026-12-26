@@ -82,12 +82,14 @@ public final class SimRecipes {
         registerTin(event);
         registerTinWorkbench(event);
         registerBlocks(event);
+        registerLiving(event);
+        registerWindmill(event);
         registerFood(event);
         registerSmelting();
 
         SimMod.LOGGER.info("[Sim] 已注册配方：锡系 11 合成 + 2 无序；方块 12 组"
                 + "（标记棒/建筑箱/养殖箱/采矿箱/路径箱/控制箱/灯箱 8 色/奶酪块/奶酪/复合砖）；"
-                + "食物 3 合成 + 1 无序；1 熔炼");
+                + "地毯 16 色；风车 34 条；食物 3 合成 + 1 无序；熔炼 6 条");
     }
 
     // ------------------------------------------------------------------ 锡系
@@ -399,6 +401,54 @@ public final class SimRecipes {
     /** MITE 自带奶酪（早期误建了自造奶酪，与 MITE 重复，见下方说明）。 */
     private static final net.minecraft.Item CHEESE = Item.cheese;
 
+    // ------------------------------------------------------------------ 16 色地毯
+
+    /**
+     * 原版 {@code block_living*.json} 的 16 色地毯（lang：{@code tile.livingBlock.*.name=*色地毯}）。
+     *
+     * <p>原版 {@code BlockLiving} 是 1/16 高、需下方支撑、不遮挡光线的薄方块，
+     * 与 MITE 原生 {@link Block#carpet}（16 色）功能与元数据顺序完全一致；
+     * 主树蓝图映射 {@code BlueprintRegistry:60} 已把 {@code sim:block_living} 指向
+     * {@code Block.carpet}（制糖厂蓝图 J 字符用到），此处仅补齐原版 16 条合成配方：
+     * 3 个同色羊毛横排 → 6 个对应色地毯。</p>
+     */
+    private static void registerLiving(RecipeRegistryEvent event) {
+        for (int meta = 0; meta < 16; meta++) {
+            event.registerShapedRecipe(new ItemStack(Block.carpet, 6, meta), INCLUDE,
+                    "AAA",
+                    'A', new ItemStack(Block.cloth, 1, meta));
+        }
+    }
+
+    /**
+     * 原版 {@code assets/sim/recipes/item_windmill_*} + {@code block_windmill} 共 34 条：
+     * 底座 1（7 复合砖）、叶片 16 色（3 同色羊毛 + 3 木棍）、帆 16 色（4 同色叶片 + 1 木板）、
+     * 风车本体 1（帆在上 + 底座在下）。逐条对齐原版 JSON。
+     */
+    private static void registerWindmill(RecipeRegistryEvent event) {
+        // item_windmill_base：7 个复合砖（上 1 + 中 3 + 下 3）
+        event.registerShapedRecipe(new ItemStack(SimItems.WINDMILL_BASE), INCLUDE,
+                " A ", "AAA", "AAA",
+                'A', new ItemStack(SimBlocks.COMPOSITE_BRICK));
+        for (int meta = 0; meta < 16; meta++) {
+            // item_windmill_vane<0..15>：3 同色羊毛 + 3 木棍
+            event.registerShapedRecipe(new ItemStack(SimItems.WINDMILL_VANE, 1, meta), INCLUDE,
+                    "AAA", "BBB",
+                    'A', new ItemStack(Block.cloth, 1, meta),
+                    'B', Item.stick);
+            // item_windmill_sails<0..15>：4 同色叶片 + 1 木板
+            event.registerShapedRecipe(new ItemStack(SimItems.WINDMILL_SAILS, 1, meta), INCLUDE,
+                    " A ", "ABA", " A ",
+                    'A', new ItemStack(SimItems.WINDMILL_VANE, 1, meta),
+                    'B', oakPlanks());
+        }
+        // block_windmill：帆在上 + 底座在下
+        event.registerShapedRecipe(new ItemStack(SimBlocks.WINDMILL), INCLUDE,
+                "A  ", "B  ",
+                'A', SimItems.WINDMILL_SAILS,
+                'B', SimItems.WINDMILL_BASE);
+    }
+
     // ------------------------------------------------------------------ 食物
 
     private static void registerFood(RecipeRegistryEvent event) {
@@ -420,7 +470,19 @@ public final class SimRecipes {
 
     // ------------------------------------------------------------------ 熔炼
 
+    /**
+     * 原版 {@code loader/CraftingLoader.registerSmelting():14-25} 的 6 条熔炼配方。
+     *
+     * <p>铜系与金/铁粒在 MITE 1.6.4 已由游戏本体提供（{@code Block.oreCopper}、
+     * {@code Item.ingotCopper}、{@code Item.copperNugget}、{@code Item.goldNugget}、
+     * {@code Item.ironNugget}），因此不重复注册铜物品，只补齐熔炼链。</p>
+     */
     private static void registerSmelting() {
-        FurnaceRecipes.smelting().addSmelting(SimBlocks.TIN_ORE.blockID, new ItemStack(SimItems.TIN_INGOT));
+        FurnaceRecipes.smelting().addSmelting(SimBlocks.TIN_ORE.blockID, new ItemStack(SimItems.TIN_INGOT, 2));
+        FurnaceRecipes.smelting().addSmelting(Block.oreCopper.blockID, new ItemStack(Item.ingotCopper, 2));
+        FurnaceRecipes.smelting().addSmelting(Item.goldNugget.itemID, new ItemStack(Item.ingotGold));
+        FurnaceRecipes.smelting().addSmelting(Item.ironNugget.itemID, new ItemStack(Item.ingotIron));
+        FurnaceRecipes.smelting().addSmelting(SimItems.TIN_NUGGET.itemID, new ItemStack(SimItems.TIN_INGOT));
+        FurnaceRecipes.smelting().addSmelting(Item.copperNugget.itemID, new ItemStack(Item.ingotCopper));
     }
 }

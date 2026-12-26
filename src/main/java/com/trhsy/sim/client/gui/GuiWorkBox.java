@@ -1,5 +1,6 @@
 package com.trhsy.sim.client.gui;
 
+import net.minecraft.I18n;
 import com.trhsy.sim.network.SimNetwork;
 import com.trhsy.sim.network.packets.C2SAssignWorkBox;
 import com.trhsy.sim.network.packets.C2SUpdateWorkBox;
@@ -51,7 +52,7 @@ public class GuiWorkBox extends GuiScreen {
 
     /** 相关熟练度中文名（用于列表标题）。 */
     private String skillLabel() {
-        return "farm".equals(this.workType) ? "务农" : "采矿";
+        return "farm".equals(this.workType) ? "务农" : I18n.getString("container.sim.MINING");
     }
 
     @Override

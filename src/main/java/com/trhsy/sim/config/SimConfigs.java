@@ -80,8 +80,7 @@ public class SimConfigs extends SimpleConfigs {
     // - populationLimit → 接 SimPopulationGrowth（原版 SimmodeStart:651-670 语义，主树有对应机制）
     // - stopRain        → 接 SimSaveScheduler 每 tick（原版 SimmodeStart:379/505/753 停雨），
     //                      MITE 无 setRaining(false)，用 World.setRainStrength(0F) 等价压制
-    // - folkTalking     → 原版只控"我来了"语音（SoundRegistry.IM_READ_M/Y），MITE 无对应音效资源，
-    //                      保留配置但不接线（注释说明，避免造原版没有的行为）
+    // - folkTalking     → 原版控"我来了"语音；本树已搬运原版 145 个 ogg，接 C2SOpenFolkGui 右键问候门控
     // - lumberArea      → 原版只用于 JobBrickMaker/JobGlassMaker 的 JobTaskSearchForBlock 半径，
     //                      主树无这两个 Job，保留配置但不接线
     // - expensiveRecipes/materialReminder → 原版自身也只赋值、全源码零机制引用（死配置），
@@ -101,7 +100,7 @@ public class SimConfigs extends SimpleConfigs {
     /** 市民说话音效。原版 ConfigLoader.folkTalking，默认 true。 */
     public static final ConfigBoolean FOLK_TALKING = new ConfigBoolean(
             "folkTalking", true,
-            "市民上岗时是否播放语音（原版默认开）。当前移植版无对应音效资源，故仅保留配置。");
+            "右键市民时是否播放问候语音（原版默认开；服务端权威值在登录时同步）。");
 
     /** 昂贵配方。原版 ConfigLoader.useExpensiveRecipes，默认 false。 */
     public static final ConfigBoolean EXPENSIVE_RECIPES = new ConfigBoolean(

@@ -3,6 +3,7 @@ package com.trhsy.sim.block;
 import com.trhsy.sim.building.Blueprint;
 import com.trhsy.sim.building.BlueprintRegistry;
 import com.trhsy.sim.building.BuildJobManager;
+import com.trhsy.sim.client.SimBlueprintPreview;
 import com.trhsy.sim.data.SimWorldData;
 import com.trhsy.sim.network.SimNetwork;
 import com.trhsy.sim.network.packets.S2COpenBlueprintGui;
@@ -57,9 +58,24 @@ public class BlockConstructorBox extends BlockSimBox {
 
         // 普通右键：打开建筑盒界面，随包下发"可选建筑师"名单（服务端权威市民数据）
         if (player instanceof ServerPlayer serverPlayer) {
+            // 原版 BlockConstructorBox:96-97：挖掉或换一个建筑盒时清掉旧占地框
+            if (SimBlueprintPreview.active && !SimBlueprintPreview.matches(x, y, z)) {
+                SimBlueprintPreview.clear();
+            }
             SimNetwork.sendToClient(serverPlayer,
-                    new S2COpenBlueprintGui(x, y, z, candidateBuilders()));
+                    new S2COpenBlueprintGui(x, y, z, candidateBuilders(), false,
+                            SimWorldData.getConstructorArchitect(x, y, z)));
         }
+    }
+
+    /** 挖掉建筑盒清掉占地预览（原版 BlockConstructorBox.func_176206_d:96-97）。 */
+    @Override
+    public void breakBlock(World world, int x, int y, int z, int id, int meta) {
+        if (SimBlueprintPreview.matches(x, y, z)) {
+            SimBlueprintPreview.clear();
+        }
+        SimWorldData.removeConstructorArchitect(x, y, z);
+        super.breakBlock(world, x, y, z, id, meta);
     }
 
     /**
@@ -71,7 +87,7 @@ public class BlockConstructorBox extends BlockSimBox {
     private static List<String> candidateBuilders() {
         List<NpcData> list = new ArrayList<>();
         for (NpcData n : SimWorldData.npcs().values()) {
-            if (!n.isDead() && n.getAge() >= SimPopulationGrowth.ADULT_AGE) {
+            if (!n.isDead() && n.getAge() >= n.getMaturityAge()) {
                 list.add(n);
             }
         }

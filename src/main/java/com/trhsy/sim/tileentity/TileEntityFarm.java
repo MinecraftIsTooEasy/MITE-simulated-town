@@ -1,45 +1,80 @@
 package com.trhsy.sim.tileentity;
 
 import com.trhsy.sim.SimData;
+import com.trhsy.sim.data.SimEconomy;
 import com.trhsy.sim.data.SimWorldData;
 import com.trhsy.sim.npc.NpcData;
 import com.trhsy.sim.npc.NpcState;
+import com.trhsy.sim.npc.SimNpcText;
 import net.minecraft.Block;
 import net.minecraft.BlockBreakInfo;
 import net.minecraft.BlockCrops;
+import net.minecraft.IInventory;
+import net.minecraft.Item;
+import net.minecraft.ItemStack;
 import net.minecraft.NBTTagCompound;
 import net.minecraft.TileEntity;
+import net.minecraft.World;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
- * 养殖箱（BlockFarmingBox）的 TileEntity。
+ * 农耕箱（BlockFarmingBox）的 TileEntity。
  *
- * <p>配置：{@code active}（是否启用务农）、{@code radius}（务农工作半径）。</p>
+ * <p>忠实原版 {@code npcCode/task/JobTaskFarmer.java:50-100} +
+ * {@code JobTaskFarmerPlant/JobTaskFarmerGrow/JobTaskFarmerHarvest}：
+ * 按 {@code 1000 - 100*skillFarming} 毫秒节拍（创造模式 901ms）循环
+ * <b>锄地 → 播种 → 骨粉催熟/照料 → 收割</b>，每步扣 0.01 金钱并涨 skillFarming，
+ * 产物与种子都从半径 5 格的箱子取放（原版 {@code placeInJobChest} / {@code inventoriesGet}）。</p>
  *
- * <p>T10 接入市民：由<b>玩家在界面里手动指派</b>一名市民来干活（候选列表按务农熟练度排序）。
- * 被派遣的市民走到箱子旁进入 {@link NpcState#WORKING_BOX} 状态后，本 TileEntity
- * 周期性扫描半径内的<b>成熟作物</b>（{@link BlockCrops}），用 MITE 标准的
- * {@link Block#dropBlockAsEntityItem(BlockBreakInfo)} 真实收获掉落物到世界，随后把作物重置为幼苗。</p>
+ * <p>原版 {@code FarmType} 共 9 种（{@code npcCode/enums/FarmType.java}）：
+ * 小麦 / 胡萝卜 / 马铃薯 / 南瓜 / 西瓜 / 甜菜根 / 甘蔗 / 仙人掌 / 可可豆；
+ * MITE 1.6.4 有前 5 种中的 { crops/carrot/potato } 与甘蔗、仙人掌，缺甜菜根与可可豆。</p>
  */
 public class TileEntityFarm extends TileEntity {
 
     /** 工作箱类型常量（与 {@code NpcData.workBoxType} 对应）。 */
     public static final int TYPE = 0;
-    /** 每多少个 tick 结算一次产出（20 tick/秒 → 1200 = 1 分钟）。 */
-    private static final int INTERVAL = 1200;
-    /** 每次产出最多收割的成熟作物株数（避免一次性清场）。 */
-    private static final int MAX_HARVEST = 3;
-    /** 每次产出发放的工资（金币）。 */
-    private static final float WAGE = 5.0F;
+    /** 原版 {@code JobTaskFarmer.addFarmingLevel:79} 的每次农活成本。 */
+    private static final float ACTION_COST = 0.01F;
+
+    /** 原版 {@code FarmType} 的 9 种作物（中文名逐字对齐 zh_cn.lang:990-998）。 */
+    public enum FarmType {
+        WHEAT("小麦", Block.crops.blockID, Item.seeds.itemID),
+        MELON("西瓜", Block.melon.blockID, Item.melonSeeds.itemID),
+        PUMPKIN("南瓜", Block.pumpkin.blockID, Item.pumpkinSeeds.itemID),
+        POTATO("马铃薯", Block.potato.blockID, Item.potato.itemID),
+        CARROT("胡萝卜", Block.carrot.blockID, Item.carrot.itemID),
+        BEETROOTS("甜菜根", -1, -1),
+        SUGAR("甘蔗", Block.reed.blockID, -1),
+        CACTUS("仙人掌", Block.cactus.blockID, -1),
+        COCOA("可可豆", -1, -1);
+
+        public final String label;
+        public final int cropBlockId;
+        public final int seedItemId;
+
+        FarmType(String label, int cropBlockId, int seedItemId) {
+            this.label = label;
+            this.cropBlockId = cropBlockId;
+            this.seedItemId = seedItemId;
+        }
+
+        public static FarmType byIndex(int index) {
+            FarmType[] all = values();
+            return index >= 0 && index < all.length ? all[index] : WHEAT;
+        }
+    }
 
     public boolean active = false;
     public int radius = 8;
+    /** 原版 {@code FarmBox.farmType}：0=小麦 … 8=可可豆。 */
+    public int farmType = 0;
 
-    /** 当前被派遣的市民 id（null 表示暂无工人；由玩家在界面手动指派）。 */
     private UUID workerId = null;
-    /** 产出冷却计数。 */
-    private int produceCooldown = 0;
+    /** 上次农活时刻（毫秒，对应原版 harvestCheck）。 */
+    private long lastWorkMs = 0L;
 
     @Override
     public void updateEntity() {
@@ -49,7 +84,6 @@ public class TileEntityFarm extends TileEntity {
         if (!SimData.running) {
             return;
         }
-        // 停用：释放工人（玩家关闭工作箱即解雇当前派遣）
         if (!this.active) {
             this.releaseWorker();
             return;
@@ -57,8 +91,6 @@ public class TileEntityFarm extends TileEntity {
         if (this.workerId == null) {
             return;
         }
-        // 校验工人是否仍然有效（死亡/被其它箱占用/坐标不符则释放，等待玩家重新指派）。
-        // 注意：不要求实体此刻已加载——重载瞬间实体可能晚于 TileEntity 恢复，稍后实体到位即可干活。
         NpcData npc = SimWorldData.npcs().get(this.workerId);
         if (npc == null || npc.isDead() || !npc.isAssignedToWorkBox()
                 || npc.getWorkBoxX() != this.xCoord
@@ -66,47 +98,188 @@ public class TileEntityFarm extends TileEntity {
             this.workerId = null;
             return;
         }
-        // 工人到岗且处于工作态：周期产出
-        if (npc.getState() == NpcState.WORKING_BOX && WorkBoxHelper.isWorkerNear(npc, this.xCoord, this.yCoord, this.zCoord)) {
-            this.produceCooldown++;
-            if (this.produceCooldown >= INTERVAL) {
-                this.produceCooldown = 0;
-                this.produce(npc);
-            }
+        if (npc.getState() != NpcState.WORKING_BOX
+                || !WorkBoxHelper.isWorkerNear(npc, this.xCoord, this.yCoord, this.zCoord)) {
+            return;
         }
+        if (SimData.gameMode != 1 && SimEconomy.money() < ACTION_COST) {
+            npc.setJobStatus(SimNpcText.NO_MONEY);
+            return;
+        }
+        List<IInventory> chests = WorkBoxHelper.findClosestInventories(this.worldObj,
+                this.xCoord, this.yCoord, this.zCoord, 5);
+        if (chests.isEmpty()) {
+            npc.setJobStatus(SimNpcText.WAITING_FOR_CHEST);
+            return;
+        }
+        long now = System.currentTimeMillis();
+        long period = SimData.gameMode == 1
+                ? 901L : Math.max(100L, 1000L - (long) (100.0F * npc.getSkillForWork(TYPE)));
+        if (now - this.lastWorkMs < period) {
+            return;
+        }
+        this.lastWorkMs = now;
+        this.work(npc, chests, FarmType.byIndex(this.farmType));
     }
 
-    /** 扫描半径内成熟作物并收获，随后增长熟练度并结算工资。 */
-    private void produce(NpcData npc) {
-        float skill = npc.getSkillForWork(TYPE);
-        // 熟练度越高，单次周期收割上限越高（3 → 满熟练 6）
-        int cap = (int) Math.min(MAX_HARVEST * 2,
-                Math.round(MAX_HARVEST * WorkBoxHelper.outputMultiplier(skill)));
-        int harvested = 0;
+    /** 一轮农活：锄地 → 播种 → 骨粉催熟 → 收割（按原版 JobTaskFarmer 的 hoe 循环）。 */
+    private void work(NpcData npc, List<IInventory> chests, FarmType type) {
         int r = this.radius;
-        for (int dy = -1; dy <= 1 && harvested < cap; dy++) {
-            for (int dx = -r; dx <= r && harvested < cap; dx++) {
-                for (int dz = -r; dz <= r && harvested < cap; dz++) {
+        int seedId = type.seedItemId;
+        // ① 锄地：把范围内的泥土/草方块翻成耕地
+        for (int dx = -r; dx <= r; dx++) {
+            for (int dz = -r; dz <= r; dz++) {
+                int x = this.xCoord + dx;
+                int y = this.yCoord;
+                int z = this.zCoord + dz;
+                Block b = this.worldObj.getBlock(x, y, z);
+                if (b == Block.dirt || b == Block.grass) {
+                    this.worldObj.setBlock(x, y, z, Block.tilledField.blockID, 0, 3);
+                    npc.setJobStatus(SimNpcText.TILLING);
+                    chargeAndGrow(npc);
+                    return;
+                }
+            }
+        }
+        // ② 播种：耕地上方为空且箱子有对应种子时种下（仅支持 MITE 的 BlockCrops 作物）
+        Block cropBlock = seedId >= 0 ? Block.blocksList[type.cropBlockId] : null;
+        if (cropBlock instanceof BlockCrops && seedId >= 0 && takeItem(chests, seedId, 1)) {
+            for (int dx = -r; dx <= r; dx++) {
+                for (int dz = -r; dz <= r; dz++) {
                     int x = this.xCoord + dx;
-                    int y = this.yCoord + dy;
+                    int y = this.yCoord;
+                    int z = this.zCoord + dz;
+                    if (this.worldObj.getBlock(x, y, z) == Block.tilledField
+                            && this.worldObj.getBlockId(x, y + 1, z) == 0) {
+                        this.worldObj.setBlock(x, y + 1, z, type.cropBlockId, 0, 3);
+                        npc.setJobStatus(SimNpcText.PLANTING);
+                        chargeAndGrow(npc);
+                        return;
+                    }
+                }
+            }
+        }
+        // ③ 照料：箱子有骨粉时给未成熟作物施肥（原版 JobTaskFarmer.dye 提示玩家放骨粉）
+        ItemStack bonemeal = findBonemeal(chests);
+        if (bonemeal != null) {
+            for (int dx = -r; dx <= r; dx++) {
+                for (int dz = -r; dz <= r; dz++) {
+                    int x = this.xCoord + dx;
+                    int y = this.yCoord + 1;
                     int z = this.zCoord + dz;
                     Block b = this.worldObj.getBlock(x, y, z);
                     if (b instanceof BlockCrops) {
-                        BlockCrops bc = (BlockCrops) b;
                         int meta = this.worldObj.getBlockMetadata(x, y, z);
-                        if (bc.isMature(meta)) {
-                            // 真实收获：掉落作物+种子到世界，随后重置为幼苗
-                            bc.dropBlockAsEntityItem(new BlockBreakInfo(this.worldObj, x, y, z));
-                            this.worldObj.setBlock(x, y, z, bc.blockID, 0, 3);
-                            harvested++;
+                        if (!((BlockCrops) b).isMature(meta)
+                                && ((BlockCrops) b).fertilize(this.worldObj, x, y, z, bonemeal)) {
+                            chests.get(0).decrStackSize(findBonemealSlot(chests), 1);
+                            npc.setJobStatus(SimNpcText.HARVESTING);
+                            chargeAndGrow(npc);
+                            return;
                         }
                     }
                 }
             }
         }
-        // 干农活增长务农熟练度；工资随熟练度上浮
+        // ④ 收割：成熟作物真实掉落并收进箱子，随后重置为幼苗
+        for (int dx = -r; dx <= r; dx++) {
+            for (int dz = -r; dz <= r; dz++) {
+                int x = this.xCoord + dx;
+                int y = this.yCoord + 1;
+                int z = this.zCoord + dz;
+                Block b = this.worldObj.getBlock(x, y, z);
+                if (b instanceof BlockCrops) {
+                    BlockCrops bc = (BlockCrops) b;
+                    int meta = this.worldObj.getBlockMetadata(x, y, z);
+                    if (bc.isMature(meta)) {
+                        int before = this.worldObj.loadedEntityList.size();
+                        bc.dropBlockAsEntityItem(new BlockBreakInfo(this.worldObj, x, y, z));
+                        for (int i = before; i < this.worldObj.loadedEntityList.size(); i++) {
+                            Object e = this.worldObj.loadedEntityList.get(i);
+                            if (e instanceof net.minecraft.EntityItem) {
+                                net.minecraft.EntityItem ei = (net.minecraft.EntityItem) e;
+                                ItemStack drop = ei.getEntityItem();
+                                if (drop != null) {
+                                    insertIntoChests(chests, drop);
+                                }
+                                ei.setDead();
+                            }
+                        }
+                        this.worldObj.setBlock(x, y, z, bc.blockID, 0, 3);
+                        npc.setJobStatus(SimNpcText.HARVESTING);
+                        chargeAndGrow(npc);
+                        return;
+                    }
+                }
+            }
+        }
+        npc.setJobStatus(SimNpcText.ARRIVED_FARM);
+    }
+
+    private void chargeAndGrow(NpcData npc) {
+        if (SimData.gameMode != 1) {
+            SimEconomy.expense(ACTION_COST, "农耕作业");
+        }
         WorkBoxHelper.growSkill(npc, TYPE, WorkBoxHelper.SKILL_GAIN);
-        WorkBoxHelper.payWage(npc, WAGE * WorkBoxHelper.wageMultiplier(skill));
+    }
+
+    private static boolean takeItem(List<IInventory> chests, int itemId, int count) {
+        int left = count;
+        for (IInventory inv : chests) {
+            for (int i = 0; i < inv.getSizeInventory() && left > 0; i++) {
+                ItemStack is = inv.getStackInSlot(i);
+                if (is != null && is.itemID == itemId) {
+                    int take = Math.min(left, is.stackSize);
+                    inv.decrStackSize(i, take);
+                    left -= take;
+                }
+            }
+        }
+        return left <= 0;
+    }
+
+    private static ItemStack findBonemeal(List<IInventory> chests) {
+        int slot = findBonemealSlot(chests);
+        return slot < 0 ? null : chests.get(0).getStackInSlot(slot);
+    }
+
+    private static int findBonemealSlot(List<IInventory> chests) {
+        if (chests.isEmpty()) {
+            return -1;
+        }
+        IInventory inv = chests.get(0);
+        for (int i = 0; i < inv.getSizeInventory(); i++) {
+            ItemStack is = inv.getStackInSlot(i);
+            if (is != null && ((is.itemID == Item.dyePowder.itemID && is.getItemDamage() == 3)
+                    || is.itemID == Item.bone.itemID)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static void insertIntoChests(List<IInventory> chests, ItemStack stack) {
+        if (stack == null) {
+            return;
+        }
+        int left = stack.stackSize;
+        for (IInventory inv : chests) {
+            for (int i = 0; i < inv.getSizeInventory() && left > 0; i++) {
+                ItemStack is = inv.getStackInSlot(i);
+                if (is == null) {
+                    inv.setInventorySlotContents(i, new ItemStack(stack.itemID, left, stack.getItemDamage()));
+                    left = 0;
+                } else if (is.itemID == stack.itemID && is.getItemDamage() == stack.getItemDamage()
+                        && is.stackSize < is.getMaxStackSize()) {
+                    int put = Math.min(left, is.getMaxStackSize() - is.stackSize);
+                    is.stackSize += put;
+                    left -= put;
+                }
+            }
+            if (left <= 0) {
+                break;
+            }
+        }
     }
 
     public void releaseWorker() {
@@ -131,7 +304,6 @@ public class TileEntityFarm extends TileEntity {
         return this.workerId;
     }
 
-    /** 触发持久化（MITE 1.6.4 用 onInventoryChanged 标记区块脏）。 */
     private void markChanged() {
         if (this.worldObj != null) {
             this.onInventoryChanged();
@@ -145,6 +317,10 @@ public class TileEntityFarm extends TileEntity {
         this.radius = nbt.getInteger("radius");
         if (this.radius <= 0) {
             this.radius = 8;
+        }
+        this.farmType = nbt.getInteger("farmType");
+        if (this.farmType < 0 || this.farmType >= FarmType.values().length) {
+            this.farmType = 0;
         }
         String wid = nbt.getString("workerId");
         if (wid != null && !wid.isEmpty()) {
@@ -161,6 +337,7 @@ public class TileEntityFarm extends TileEntity {
         super.writeToNBT(nbt);
         nbt.setBoolean("active", this.active);
         nbt.setInteger("radius", this.radius);
+        nbt.setInteger("farmType", this.farmType);
         if (this.workerId != null) {
             nbt.setString("workerId", this.workerId.toString());
         }

@@ -6,10 +6,15 @@ import com.trhsy.sim.npc.SimNpcText;
 import net.minecraft.Entity;
 import net.minecraft.FontRenderer;
 import net.minecraft.Minecraft;
+import net.minecraft.Icon;
+import net.minecraft.Item;
+import net.minecraft.ItemStack;
 import net.minecraft.ModelBiped;
 import net.minecraft.RenderBiped;
+import net.minecraft.RenderItem;
 import net.minecraft.ResourceLocation;
 import net.minecraft.Tessellator;
+import net.minecraft.TextureMap;
 import org.lwjgl.opengl.GL11;
 
 import java.util.HashMap;
@@ -55,6 +60,9 @@ public class RenderNpc extends RenderBiped {
 
     /** 外观名 → ResourceLocation，避免每帧新建对象。 */
     private static final Map<String, ResourceLocation> SKIN_CACHE = new HashMap<>();
+
+    /** 手持物图标绘制器（MITE 1.6.4 无 3D 手持模型，用图集图标绘制，对应原版 folk.holding）。 */
+    private static final RenderItem HELD_ITEM_RENDER = new RenderItem();
 
     public RenderNpc() {
         super(new ModelBiped(0.0F), 0.5F);
@@ -111,12 +119,60 @@ public class RenderNpc extends RenderBiped {
         super.doRender(entity, x, y, z, yaw, partialTick);
         if (entity instanceof EntityNpc) {
             try {
+                this.renderHolding((EntityNpc) entity, x, y, z, yaw);
+            } catch (Throwable t) {
+                SimMod.LOGGER.warn("[Sim] 绘制市民手持物失败: {}", t.toString());
+            }
+            try {
                 this.renderNpcInfo((EntityNpc) entity, x, y, z);
             } catch (Throwable t) {
                 // 渲染期绝不能因为文案/数据异常把客户端拖崩（原版同样整体 try/catch）
                 SimMod.LOGGER.warn("[Sim] 绘制市民头顶信息失败: {}", t.toString());
             }
         }
+    }
+
+    /**
+     * 原版 {@code NpcData.holding} 的 1.6.4 绘制：按职业把工具图标画在市民右手处。
+     *
+     * <p>MITE 的 {@code RenderItem} 只有 {@code renderIcon}（2D 图集图标），没有 1.7+ 的
+     * 3D 手持模型；这里取 {@code Item.getIconIndex} 并绑定 {@code getSpriteNumber()} 对应图集，
+     * 用与头顶文字相同的 billboard 方式贴在右手位置，整体 try/catch 兜底。</p>
+     */
+    private void renderHolding(EntityNpc npc, double x, double y, double z, float yaw) {
+        int itemId = npc.displayHolding();
+        if (itemId < 0 || itemId >= Item.itemsList.length) {
+            return;
+        }
+        Item item = Item.itemsList[itemId];
+        if (item == null) {
+            return;
+        }
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null || mc.getTextureManager() == null || this.renderManager == null) {
+            return;
+        }
+        Icon icon = item.getIconIndex(new ItemStack(itemId, 1));
+        if (icon == null) {
+            return;
+        }
+        double rad = Math.toRadians(yaw);
+        float right = (float) (Math.cos(rad) * 0.42D);
+        float front = (float) (Math.sin(rad) * 0.42D);
+        GL11.glPushMatrix();
+        GL11.glTranslatef((float) x + right, (float) y + 1.15F, (float) z + front);
+        GL11.glRotatef(-this.renderManager.playerViewY, 0.0F, 1.0F, 0.0F);
+        GL11.glRotatef(this.renderManager.playerViewX, 1.0F, 0.0F, 0.0F);
+        GL11.glScalef(-0.03F, -0.03F, 0.03F);
+        GL11.glDisable(GL11.GL_LIGHTING);
+        GL11.glEnable(GL11.GL_BLEND);
+        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        mc.getTextureManager().bindTexture(item.getSpriteNumber() == 0
+                ? TextureMap.locationBlocksTexture : TextureMap.locationItemsTexture);
+        HELD_ITEM_RENDER.renderIcon(-8, -16, icon, 16, 16);
+        GL11.glDisable(GL11.GL_BLEND);
+        GL11.glEnable(GL11.GL_LIGHTING);
+        GL11.glPopMatrix();
     }
 
     /**

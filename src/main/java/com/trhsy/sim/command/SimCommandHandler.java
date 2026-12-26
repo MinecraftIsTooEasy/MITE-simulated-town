@@ -181,6 +181,22 @@ public final class SimCommandHandler {
         int day = (player.worldObj != null) ? player.worldObj.getDayOfWorld() : SimData.gameDay;
         player.addChatMessage("§f天数：第 §f" + day + " §f天（" + SimData.weekdayName() + "）"
                 + " §7· 可雇佣 §e" + SimWorldData.hireableCount());
+        // 婚恋/生育统计：便于确认关系演化和怀孕机制在运行
+        int married = 0;
+        int pregnant = 0;
+        for (com.trhsy.sim.npc.NpcData npc : SimWorldData.npcs().values()) {
+            if (npc == null || npc.isDead()) {
+                continue;
+            }
+            if (npc.isMarried()) {
+                married++;
+            }
+            if (npc.getPregnancyStage() > 0.0F) {
+                pregnant++;
+            }
+        }
+        player.addChatMessage("§f市民：§e" + SimWorldData.liveCitizenCount()
+                + " §7· 已婚 §e" + married + " §7· 怀孕 §e" + pregnant);
         player.addChatMessage("§7/sim start | /sim money <金额> | /sim save");
     }
 

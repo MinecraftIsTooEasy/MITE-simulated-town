@@ -17,10 +17,8 @@ import net.minecraft.World;
  * <p>对应原版的一族方块（`BlockConstructorBox` / `BlockFarmingBox` / `BlockMiningBox` / `BlockPathBox`），
  * 它们在原版的共性完全相同：`Material.WOOD` + `SoundType.WOOD` + 右键播声音并打开各自的管理界面。
  *
- * <p>本类把共性收拢，子类只给出名称与贴图；右键行为由子类覆写 {@link #onActivated}。
- *
- * <p>TODO（后续批次）：原版右键是「播提示音 + 发网络包打开 GUI」。
- * 目前先给聊天反馈，GUI 与网络包在 GUI 批次统一接入。
+ * <p>本类把共性收拢，子类只给出名称与贴图；右键行为由子类覆写 {@link #onActivated}
+ * （各子类发对应的 S2C 包打开管理 GUI，由服务端权威处理）。
  */
 public abstract class BlockSimBox extends BlockBase {
 

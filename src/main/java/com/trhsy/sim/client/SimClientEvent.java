@@ -28,6 +28,9 @@ public final class SimClientEvent {
     @Subscribe
     public void onEntityRendererRegister(EntityRendererRegistryEvent event) {
         event.register(EntityNpc.class, new RenderNpc());
-        SimMod.LOGGER.info("[Sim] 已注册市民渲染器 RenderNpc");
+        event.register(com.trhsy.sim.entity.EntityConBox.class, new RenderConBox());
+        event.register(com.trhsy.sim.entity.EntityDinkEmpty.class,
+                new net.minecraft.RenderSnowball(com.trhsy.sim.item.SimItems.DRINK_EMPTY));
+        SimMod.LOGGER.info("[Sim] 已注册市民渲染器 RenderNpc、悬浮构建箱 RenderConBox 与空酒瓶 RenderSnowball");
     }
 }

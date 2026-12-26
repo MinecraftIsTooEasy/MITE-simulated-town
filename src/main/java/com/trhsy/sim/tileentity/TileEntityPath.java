@@ -40,11 +40,18 @@ public class TileEntityPath extends TileEntity {
     /**
      * 在玩家当前位置登记一个命名路线点。
      *
-     * @return 是否登记成功（已达 {@link #MAX_POINTS} 上限时返回 false）
+     * @return 是否登记成功（已达 {@link #MAX_POINTS} 上限、或该坐标已登记时返回 false）
      */
     public boolean addPoint(String name, int x, int y, int z) {
         if (this.points.size() >= MAX_POINTS) {
             return false;
+        }
+        // 原版 GuiPathBox：地址必须唯一（Markers7/Markers8），同一坐标不允许重复登记
+        for (String p : this.points) {
+            double[] old = WorkBoxHelper.parsePoint(p);
+            if (old != null && (int) old[0] == x && (int) old[1] == y && (int) old[2] == z) {
+                return false;
+            }
         }
         this.points.add(name + "|" + x + "|" + y + "|" + z);
         this.markDirty();

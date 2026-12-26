@@ -35,21 +35,28 @@ public class S2COpenBlueprintGui implements Packet {
     private final List<String> builders;
     /** dev 免耗建造标志：true 时客户端提交走 buildDev，服务端会二次校验 dev 环境。 */
     private final boolean dev;
+    /** 该建筑盒上次指派的建筑师 UUID（空串 = 不指派；null = 从未指派）。 */
+    private final String savedBuilderUuid;
 
     public S2COpenBlueprintGui(int x, int y, int z) {
-        this(x, y, z, new ArrayList<>(), false);
+        this(x, y, z, new ArrayList<>(), false, null);
     }
 
     public S2COpenBlueprintGui(int x, int y, int z, List<String> builders) {
-        this(x, y, z, builders, false);
+        this(x, y, z, builders, false, null);
     }
 
     public S2COpenBlueprintGui(int x, int y, int z, List<String> builders, boolean dev) {
+        this(x, y, z, builders, dev, null);
+    }
+
+    public S2COpenBlueprintGui(int x, int y, int z, List<String> builders, boolean dev, String savedBuilderUuid) {
         this.x = x;
         this.y = y;
         this.z = z;
         this.builders = builders == null ? new ArrayList<>() : builders;
         this.dev = dev;
+        this.savedBuilderUuid = savedBuilderUuid;
     }
 
     /** 反序列化构造（PacketSupplier 要求），与 {@link #write} 严格对称。 */
@@ -64,6 +71,7 @@ public class S2COpenBlueprintGui implements Packet {
         }
         this.builders = list;
         this.dev = buf.readBoolean();
+        this.savedBuilderUuid = buf.readString();
     }
 
     @Override
@@ -76,13 +84,14 @@ public class S2COpenBlueprintGui implements Packet {
             buf.writeString(s);
         }
         buf.writeBoolean(this.dev);
+        buf.writeString(this.savedBuilderUuid == null ? "" : this.savedBuilderUuid);
     }
 
     @Override
     public void apply(EntityPlayer player) {
         // 客户端：打开界面（分类 → 建筑 → 建筑师 → 确认页）
         Minecraft.getMinecraft().displayGuiScreen(
-                new GuiBlueprintList(this.x, this.y, this.z, this.builders, this.dev));
+                new GuiBlueprintList(this.x, this.y, this.z, this.builders, this.dev, this.savedBuilderUuid));
     }
 
     @Override

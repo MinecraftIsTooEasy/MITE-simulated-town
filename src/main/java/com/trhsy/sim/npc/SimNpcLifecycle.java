@@ -79,9 +79,9 @@ public final class SimNpcLifecycle {
                 npc.onNewDay(dow);
                 // 原版 SimmodeStart.java:363/440/717：age >= lifespan 时每个日界 1/10
                 // 概率寿终，先广播 main_is_old 再 attackEntityFrom(STARVE, 999)。
-                // 主树无种族系统，统一取人类寿命 LIFESPAN_AGE=110。创造模式跳过——
+                // 按种族寿命判定（人族/兽人 110，精灵/暗夜精灵 250）。创造模式跳过——
                 // 与收租/饥饿一致：创造模式下城市不结算消耗，市民也不应自然死亡。
-                if (npc.getAge() >= SimPopulationGrowth.LIFESPAN_AGE
+                if (npc.getAge() >= npc.getLifespanAge()
                         && com.trhsy.sim.SimData.gameMode != com.trhsy.sim.SimData.MODE_CREATIVE
                         && new java.util.Random().nextInt(10) == 5) {
                     String msg = "§7[模拟城市] §f" + npc.getFullName()
@@ -112,10 +112,10 @@ public final class SimNpcLifecycle {
             }
             // 原版 SimmodeStart.java:435：未成年跨过成年线时广播 main_is_now。
             // 主树未成年本就不入住住宅，无需 evict，只补玩家可见的成年提示。
-            if (ageBefore < SimPopulationGrowth.ADULT_AGE
-                    && npc.getAge() >= SimPopulationGrowth.ADULT_AGE) {
+            int maturity = npc.getMaturityAge();
+            if (ageBefore < maturity && npc.getAge() >= maturity) {
                 String msg = "§a[模拟城市] §f" + npc.getFullName()
-                        + " 现在" + SimPopulationGrowth.ADULT_AGE + "岁了，可以开始找房子，也能雇佣他们了。";
+                        + " 现在" + maturity + "岁了，可以开始找房子，也能雇佣他们了。";
                 if (world.playerEntities != null) {
                     for (Object o : world.playerEntities) {
                         if (o instanceof net.minecraft.EntityPlayer) {

@@ -59,14 +59,14 @@ public final class BuildingPlacer {
     public static final float COST_PER_BLOCK = 0.02F;
 
     /** 朝向索引 0=北 1=西 2=南 3=东（与 BlockPistonBase 的公式一致）。 */
-    static final int[][] FORWARD = {
+    public static final int[][] FORWARD = {
             {0, -1},  // 0 北
             {-1, 0},  // 1 西
             {0, 1},   // 2 南
             {1, 0},   // 3 东
     };
     /** 玩家右手方向（前向顺时针 90°，用于展开建筑宽度）。 */
-    static final int[][] RIGHT = {
+    public static final int[][] RIGHT = {
             {1, 0},   // 0 北 → 右为东
             {0, -1},  // 1 西 → 右为北
             {-1,0},   // 2 南 → 右为西
@@ -82,7 +82,7 @@ public final class BuildingPlacer {
     }
 
     /** 由玩家朝向推导朝向索引（0=北 1=西 2=南 3=东）。 */
-    static int playerFacing(EntityPlayer player) {
+    public static int playerFacing(EntityPlayer player) {
         return (int) Math.floor((player.rotationYaw * 4.0D / 360.0D) + 0.5D) & 3;
     }
 
@@ -298,6 +298,9 @@ public final class BuildingPlacer {
         SimBuilding building = new SimBuilding(bp.name, bp.category, bp.job, cwx, cwy, cwz);
         building.minX = minX; building.minY = minY; building.minZ = minZ;
         building.maxX = maxX; building.maxY = maxY; building.maxZ = maxZ;
+        // 精确拆除所需：锚点与控制箱朝向（与 BuildJob 落块公式同源）
+        building.anchorX = boxX; building.anchorY = boxY; building.anchorZ = boxZ;
+        building.dir = dir;
         if (building.isResidential()) {
             building.maxResidents = Math.max(1, bp.bedCount);
             // 原版 JobBuilder:693：rent = 蓝图方块数 × 0.01（房子越大租金越高）
@@ -307,6 +310,8 @@ public final class BuildingPlacer {
         }
         BuildingManager.register(building);
         SimWorldData.markDirty();
+        com.trhsy.sim.audio.SimSounds.play(world, boxX + 0.5, boxY + 0.5, boxZ + 0.5,
+                com.trhsy.sim.audio.SimSounds.CONSTRUCTION, 1.0F, 1.0F);
 
         SimMod.LOGGER.info("[Sim] 建筑落成：{} 类型={} 锚点({},{},{}) 朝向{} 起点({},{},{}) {} 实体方块 {}",
                 bp.name, building.type, boxX, boxY, boxZ, DIR_NAME[dir], baseX, boxY, baseZ,
