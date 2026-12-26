@@ -154,6 +154,9 @@ public class TileEntityWindmill extends TileEntity implements ISidedInventory {
 
     @Override
     public ItemStack decrStackSize(int index, int count) {
+        if (index < 0 || index >= this.items.length) {
+            return null;
+        }
         ItemStack stack = this.items[index];
         if (stack == null) {
             return null;
@@ -173,6 +176,9 @@ public class TileEntityWindmill extends TileEntity implements ISidedInventory {
 
     @Override
     public ItemStack getStackInSlotOnClosing(int index) {
+        if (index < 0 || index >= this.items.length) {
+            return null;
+        }
         ItemStack stack = this.items[index];
         if (stack != null) {
             this.items[index] = null;

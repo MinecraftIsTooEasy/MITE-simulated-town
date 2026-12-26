@@ -98,15 +98,34 @@ public final class SimBank {
     };
 
     /**
-     * 原版 refreshAvailableCommoditities()：每次打开ATM若为空则刷新 2~8 件。
-     * 这里改为每次打开都刷新（原版是静态列表、只在空时刷新；服务端为每玩家共享同一批，
-     * 打开即刷新避免一人买空后其余玩家永远看到售罄）。
+     * 原版 {@code CommodityAtm.refreshAvailableCommoditities():31-69}：
+     * 每次刷新抽 2~8 轮，每轮 1~10 件、单价 300~<700，<b>且按物品去重</b>
+     * （原版 gotIt 循环：已上架的同名物品不再重复加入，因此实际种类 ≤ 轮数）。
+     *
+     * <p>主树是服务端权威架构，刷新时机由 {@code S2COpenBankAtmGui.resend} 控制
+     * （商品池为空时刷新，买卖后保留当前快照）；此处补齐原版去重，
+     * 否则同一 itemId 重复上架会让 {@link #find(int)} / {@link #consume(int)} 只操作第一条，
+     * 其余重复条目在界面上成为买不到的幽灵商品。
+     *
+     * <p>注：原版三处商品池（ATM / 杂货商 / 花店）的随机索引都是
+     * {@code rand.nextInt(availableItems.size() - 1)}，末项永不随机中，属原版自身 off-by-one；
+     * 主树三处统一用 {@code nextInt(length)} 让全部商品可上架，保持池内一致。</p>
      */
     public static List<Commodity> refresh() {
         COMMODITIES.clear();
         int count = RANDOM.nextInt(7) + 2;
         for (int i = 0; i < count; i++) {
             int id = AVAILABLE[RANDOM.nextInt(AVAILABLE.length)];
+            boolean exists = false;
+            for (Commodity c : COMMODITIES) {
+                if (c.itemId == id) {
+                    exists = true;
+                    break;
+                }
+            }
+            if (exists) {
+                continue;
+            }
             int qty = RANDOM.nextInt(10) + 1;
             float price = 300.0F + RANDOM.nextInt(300) + RANDOM.nextFloat() * 100.0F;
             COMMODITIES.add(new Commodity(id, 0, qty, price));
