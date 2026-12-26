@@ -191,9 +191,19 @@ public class TileEntityWindmill extends TileEntity implements ISidedInventory {
         if (index < 0 || index >= this.items.length) {
             return;
         }
+        ItemStack old = this.items[index];
+        boolean same = stack != null && old != null
+                && stack.itemID == old.itemID
+                && stack.getItemDamage() == old.getItemDamage()
+                && ItemStack.areItemStackTagsEqual(stack, old);
         this.items[index] = stack;
         if (stack != null && stack.stackSize > this.getInventoryStackLimit()) {
             stack.stackSize = this.getInventoryStackLimit();
+        }
+        // 原版 TileEntityWindmill.setInventorySlotContents:86-90：换输入时重置总时长与进度
+        if (index == 0 && !same) {
+            this.totalCookTime = COOK_TIME;
+            this.cookTime = 0;
         }
         this.onInventoryChanged();
     }
@@ -239,6 +249,15 @@ public class TileEntityWindmill extends TileEntity implements ISidedInventory {
 
     @Override
     public boolean canExtractItem(int index, ItemStack stack, int side) {
+        // 原版 TileEntityWindmill.func_180461_b:301-310：DOWN 面输出槽只允许空桶/水桶接取
+        // （Items.BUCKET / Items.WATER_BUCKET；MITE 对应所有材质的空桶与水桶）。
+        if (side == 0 && index == 1) {
+            net.minecraft.Item item = stack == null ? null : stack.getItem();
+            if (!(item instanceof net.minecraft.ItemVessel vessel)
+                    || (!vessel.isEmpty() && vessel.getContents() != net.minecraft.Material.water)) {
+                return false;
+            }
+        }
         return index == 1;
     }
 

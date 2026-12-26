@@ -52,7 +52,7 @@ public class GuiWindmill extends GuiScreen {
                     continue;
                 }
                 this.buttonList.add(new GuiButton(100 + inv, w - 100, row, 200, 20,
-                        "放入 1 个 " + is.getDisplayName() + " (" + is.stackSize + ")"));
+                        "放入 " + is.stackSize + " 个 " + is.getDisplayName()));
                 row += 20;
                 if (row > this.height - 28) {
                     break;
