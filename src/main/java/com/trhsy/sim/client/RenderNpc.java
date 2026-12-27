@@ -47,6 +47,8 @@ import java.util.Map;
  *   <li>成年 {@code 4 <= dist < 20} 两行；{@code dist < 4} 六行
  *       （姓名+年龄 / 状态 / 职业 / 住房 / 关系 / 饥饿）；</li>
  *   <li>姓名行 0.03F 白色，其余 0.02F 黄色；行距 0.3F；billboard 双向旋转。</li>
+ *   <li>状态/职业/住房/关系/饥饿 5 行文案在绘制前经 {@link SimNpcTextLocalizer}
+ *       还原成原版 lang 键并本地化，对齐原版 {@code TextComponentTranslation}。</li>
  * </ul>
  *
  * <p>本类只能在客户端加载，注册动作放在 {@code SimClientEvent}。</p>
@@ -205,30 +207,30 @@ public class RenderNpc extends RenderBiped {
             // 原版 :100-103，未成年 3 行
             this.displayText(nameLine, SimNpcText.NAME_SCALE, SimNpcText.NAME_COLOR,
                     px, baseY - 0.4F, pz);
-            this.displayText(npc.displayStatus(), SimNpcText.LINE_SCALE, SimNpcText.LINE_COLOR,
-                    px, baseY - 0.7F, pz);
-            this.displayText(npc.displayHunger(), SimNpcText.LINE_SCALE, SimNpcText.LINE_COLOR,
-                    px, baseY - 1.0F, pz);
+            this.displayText(SimNpcTextLocalizer.localize(npc.displayStatus()),
+                    SimNpcText.LINE_SCALE, SimNpcText.LINE_COLOR, px, baseY - 0.7F, pz);
+            this.displayText(SimNpcTextLocalizer.localize(npc.displayHunger()),
+                    SimNpcText.LINE_SCALE, SimNpcText.LINE_COLOR, px, baseY - 1.0F, pz);
         } else if (dist >= SimNpcText.DETAIL_DISTANCE) {
             // 原版 :104-106，成年中距离 2 行
             this.displayText(nameLine, SimNpcText.NAME_SCALE, SimNpcText.NAME_COLOR,
                     px, baseY, pz);
-            this.displayText(npc.displayStatus(), SimNpcText.LINE_SCALE, SimNpcText.LINE_COLOR,
-                    px, baseY - 0.3F, pz);
+            this.displayText(SimNpcTextLocalizer.localize(npc.displayStatus()),
+                    SimNpcText.LINE_SCALE, SimNpcText.LINE_COLOR, px, baseY - 0.3F, pz);
         } else {
             // 原版 :107-113，成年近距离 6 行（步长 0.3F 自上而下）
             this.displayText(nameLine, SimNpcText.NAME_SCALE, SimNpcText.NAME_COLOR,
                     px, baseY + 1.5F, pz);
-            this.displayText(npc.displayStatus(), SimNpcText.LINE_SCALE, SimNpcText.LINE_COLOR,
-                    px, baseY + 1.2F, pz);
-            this.displayText(npc.displayJob(), SimNpcText.LINE_SCALE, SimNpcText.LINE_COLOR,
-                    px, baseY + 0.9F, pz);
-            this.displayText(npc.displayHouse(), SimNpcText.LINE_SCALE, SimNpcText.LINE_COLOR,
-                    px, baseY + 0.6F, pz);
-            this.displayText(npc.displayRelation(), SimNpcText.LINE_SCALE, SimNpcText.LINE_COLOR,
-                    px, baseY + 0.3F, pz);
-            this.displayText(npc.displayHunger(), SimNpcText.LINE_SCALE, SimNpcText.LINE_COLOR,
-                    px, baseY, pz);
+            this.displayText(SimNpcTextLocalizer.localize(npc.displayStatus()),
+                    SimNpcText.LINE_SCALE, SimNpcText.LINE_COLOR, px, baseY + 1.2F, pz);
+            this.displayText(SimNpcTextLocalizer.localize(npc.displayJob()),
+                    SimNpcText.LINE_SCALE, SimNpcText.LINE_COLOR, px, baseY + 0.9F, pz);
+            this.displayText(SimNpcTextLocalizer.localize(npc.displayHouse()),
+                    SimNpcText.LINE_SCALE, SimNpcText.LINE_COLOR, px, baseY + 0.6F, pz);
+            this.displayText(SimNpcTextLocalizer.localize(npc.displayRelation()),
+                    SimNpcText.LINE_SCALE, SimNpcText.LINE_COLOR, px, baseY + 0.3F, pz);
+            this.displayText(SimNpcTextLocalizer.localize(npc.displayHunger()),
+                    SimNpcText.LINE_SCALE, SimNpcText.LINE_COLOR, px, baseY, pz);
         }
     }
 
