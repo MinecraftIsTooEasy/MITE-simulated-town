@@ -19,7 +19,7 @@ import java.util.Map;
  * 原料厂用阶段机把原料加工成商品（{@code JobDairyFarmer} 收草料出奶、
  * {@code JobCheesemaker} 用牛奶出奶酪、{@code JobEggFarmer} 养鸡出蛋、
  * {@code JobButcher} 收肉挂售、{@code JobBaker} 收麦/蛋/糖出面包、
- * {@code JobBurgers} 收面包+牛肉+奶酪出汉堡、{@code JobMcDonald} 收猪肉/鸡肉/面包），
+ * {@code JobBurgers} 收面包+生牛肉+奶酪出汉堡、{@code JobMcDonald} 收生肉/鱼出熟肉），
  * 商店由 {@code JobTaskShopkeep} 在打烊时调 {@code Job.feedFolks()} 喂饱全城饥饿市民。</p>
  *
  * <h3>忠实性口径</h3>
@@ -105,8 +105,8 @@ public final class SimShopRegistry {
         def("养鸡场", "养鸡户", Kind.LIVESTOCK, NONE, NONE);
         // 奶酪工厂：牛奶 → 奶酪（JobCheesemaker / Vocation21=奶酪匠）
         def("奶酪工厂", "奶酪匠", Kind.FACTORY, map(com.trhsy.sim.item.SimItems.BUCKET_MILK, 1), map(Item.cheese, 2));
-        // 制糖厂：麦 → 糖（JobSugar / Vocation30=制糖师）
-        def("制糖厂", "制糖师", Kind.FACTORY, map(Item.wheat, 3), map(Item.sugar, 2));
+        // 制糖厂：甘蔗 → 糖（原版 JobSugar.java:59-64，REEDS 1 → SUGAR 1，60000ms）
+        def("制糖厂", "制糖师", Kind.FACTORY, map(Item.reed, 1), map(Item.sugar, 1));
         // 玻璃工厂：沙子 → 玻璃（JobGlassMaker / Vocation17=玻璃制造商）
         def("玻璃工厂", "玻璃制造商", Kind.FACTORY, map(Block.sand, 3), map(Block.glass, 2));
         // 板砖厂：黏土 → 砖（JobBrickMaker / Vocation25=板砖工匠）
@@ -125,20 +125,24 @@ public final class SimShopRegistry {
         def("渔场", "渔夫", Kind.FACTORY, NONE, map(Item.fishRaw, 2));   // JobFisherman / Vocation18
 
         // ---------------- 商店（商业分类）----------------
-        // 面包店：原版 JobBaker 收麦/蛋/糖出面包
+        // 面包店：原版 JobBaker.java:57-62 收麦/蛋/南瓜/奶桶/糖/染料；
+        //   饼干配方需要 DYE 1（JobBaker.java:112-118），MITE 1.6.4 对应 Item.dyePowder
         def("面包店", "面包师", Kind.SHOP,
-                map(Item.wheat, 3, Item.egg, 1, Item.sugar, 1),
+                map(Item.wheat, 3, Item.egg, 1, Item.sugar, 1, Item.dyePowder, 1),
                 map(Item.bread, 3));
         // 肉铺：原版 JobButcher 把肉挂售
         def("肉铺", "屠夫", Kind.SHOP, NONE,
                 map(Item.beefCooked, 1, Item.porkCooked, 1, Item.chickenCooked, 1, Item.lambchopCooked, 1));
-        // 汉堡店 / 麦当劳：JobBurgers / Vocation36=汉堡店老板；JobMcDonald / Vocation35=麦当劳老板
+        // 汉堡店：原版 JobBurgers.java:53-56 Collect BREAD/BEEF/POTATO/cheese；
+        //   配方 BEEF 1 + BREAD 2 → itemBurger（:86-94）、cheese 1 + BEEF 1 + BREAD 2 → itemCheeseburger（:71-79）
         def("汉堡店", "汉堡店老板", Kind.SHOP,
-                map(Item.bread, 1, Item.beefCooked, 1, Item.cheese, 1),
+                map(Item.bread, 2, Item.beefRaw, 1, Item.cheese, 1),
                 map(SimItems.HAMBURGER, 1));
+        // 麦当劳：原版 JobMcDonald.java:56-62 Collect 生猪排/羊/兔/牛/鸡/鲑鱼/鳕鱼，
+        //   :79-160 Produce 7 条熟肉；MITE 无羊肉/兔肉，取可映射的 5 条（鲑鱼位以大鱼近似）
         def("麦当劳", "麦当劳老板", Kind.SHOP,
-                map(Item.porkCooked, 1, Item.chickenCooked, 1, Item.bread, 1),
-                map(SimItems.HAMBURGER, 1));
+                map(Item.beefRaw, 1, Item.porkRaw, 1, Item.chickenRaw, 1, Item.fishRaw, 1, Item.fishLargeRaw, 1),
+                map(Item.beefCooked, 1, Item.porkCooked, 1, Item.chickenCooked, 1, Item.fishCooked, 1, Item.fishLargeCooked, 1));
         // 杂货铺：JobMerchant / Vocation9=杂货商；食品店：JobGrocer / Vocation26=食品商
         def("杂货铺", "杂货商", Kind.SHOP, NONE,
                 map(Item.bread, 1, Item.appleRed, 1, Item.cookie, 1));

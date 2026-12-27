@@ -340,6 +340,7 @@ public final class SimJobRunner {
      */
     private static void tickCollectProduce(World w, NpcData npc, SimBuilding b,
                                            SimShopRegistry.ShopDef def, JobState st, long now) {
+        Map<Item, Integer> collect = collectInputs(b.blueprintName, def);
         switch (st.stage) {
             case -1:
                 enterStage(npc, st, 0, SimNpcText.ARRIVED_AT_WORK, now);
@@ -366,7 +367,7 @@ public final class SimJobRunner {
                 }
                 List<IInventory> found = chests(w, b);
                 boolean gotAny = false;
-                for (Map.Entry<Item, Integer> e : def.inputs.entrySet()) {
+                for (Map.Entry<Item, Integer> e : collect.entrySet()) {
                     if (carriedCount(st.carried, e.getKey()) >= 16) {
                         continue;
                     }
@@ -386,7 +387,7 @@ public final class SimJobRunner {
                     }
                 }
                 boolean allCollected = true;
-                for (Map.Entry<Item, Integer> e : def.inputs.entrySet()) {
+                for (Map.Entry<Item, Integer> e : collect.entrySet()) {
                     if (carriedCount(st.carried, e.getKey()) < Math.min(16, e.getValue())) {
                         allCollected = false;
                         break;
@@ -405,7 +406,7 @@ public final class SimJobRunner {
                 st.lastActionMs = now;
                 List<IInventory> found = chests(w, b);
                 boolean over = false;
-                for (Map.Entry<Item, Integer> e : def.inputs.entrySet()) {
+                for (Map.Entry<Item, Integer> e : collect.entrySet()) {
                     int have = carriedCount(st.carried, e.getKey());
                     if (have > 24) {
                         over = true;
@@ -471,26 +472,36 @@ public final class SimJobRunner {
                     com.trhsy.sim.item.SimItems.BUCKET_MILK, 3, Item.sugar, 2, Item.egg, 1, Item.wheat, 3));
             out.add(new Recipe(Item.pumpkinPie, 1, 60000L, SimNpcText.BAKING,
                     Block.pumpkin, 1, Item.sugar, 1, Item.egg, 1));
+            // 原版 :112-118 COOKIE ← WHEAT 2 + DYE 1（MITE 对应 Item.dyePowder）
             out.add(new Recipe(Item.cookie, 1, 60000L, SimNpcText.BAKING,
-                    Item.wheat, 2));
+                    Item.wheat, 2, Item.dyePowder, 1));
             out.add(new Recipe(Item.bread, 1, 60000L, SimNpcText.BAKING,
                     Item.wheat, 3));
         } else if ("汉堡店".equals(name)) {
-            // JobBurgers.java:69-112：芝士汉堡 / 苹果派 / 薯条，各 60000ms
+            // JobBurgers.java:71-106：芝士汉堡 / 汉堡 / 薯条，各 60000ms
             out.add(new Recipe(SimItems.CHEESEBURGER, 1, 60000L, SimNpcText.BAKING,
                     Item.bread, 2, Item.beefRaw, 1, Item.cheese, 1));
-            out.add(new Recipe(Item.pumpkinPie, 1, 60000L, SimNpcText.BAKING,
-                    Item.bread, 2, Item.sugar, 1));
+            out.add(new Recipe(SimItems.HAMBURGER, 1, 60000L, SimNpcText.BAKING,
+                    Item.beefRaw, 1, Item.bread, 2));
             out.add(new Recipe(SimItems.FRIES, 1, 60000L, SimNpcText.BAKING,
                     Item.potato, 3));
         } else if ("麦当劳".equals(name)) {
-            // JobMcDonald.java:78-140：多种单料成品，各 60000ms
-            out.add(new Recipe(SimItems.HAMBURGER, 1, 60000L, SimNpcText.BAKING,
+            // JobMcDonald.java:79-160：7 条单料熟肉（均 60000ms）。
+            // SRG→Mojang 实证（mappings.dev 1.12.2 Items）：field_151083_be=COOKED_BEEF、
+            // field_151157_am=COOKED_PORKCHOP、field_179557_bn=COOKED_MUTTON、
+            // field_179559_bp=COOKED_RABBIT、field_151077_bg=COOKED_CHICKEN、
+            // field_179566_aV=COOKED_FISH（meta1 鲑鱼 / meta0 鳕鱼）；
+            // MITE 无羊肉/兔肉实体与物品，跳过该 2 条；鲑鱼位以 fishLargeRaw→fishLargeCooked 对应。
+            out.add(new Recipe(Item.beefCooked, 1, 60000L, SimNpcText.BAKING,
                     Item.beefRaw, 1));
-            out.add(new Recipe(SimItems.CHEESEBURGER, 1, 60000L, SimNpcText.BAKING,
+            out.add(new Recipe(Item.porkCooked, 1, 60000L, SimNpcText.BAKING,
                     Item.porkRaw, 1));
-            out.add(new Recipe(SimItems.FRIES, 1, 60000L, SimNpcText.BAKING,
+            out.add(new Recipe(Item.chickenCooked, 1, 60000L, SimNpcText.BAKING,
                     Item.chickenRaw, 1));
+            out.add(new Recipe(Item.fishLargeCooked, 1, 60000L, SimNpcText.BAKING,
+                    Item.fishLargeRaw, 1));
+            out.add(new Recipe(Item.fishCooked, 1, 60000L, SimNpcText.BAKING,
+                    Item.fishRaw, 1));
         } else {
             // 其余原料厂/前店后厂沿用注册表的单条配方，按 60000ms 加工节拍
             Map.Entry<Item, Integer> first = def.outputs.entrySet().iterator().next();
@@ -504,6 +515,23 @@ public final class SimJobRunner {
                     kv.toArray()));
         }
         return out;
+    }
+
+    /**
+     * 采集阶段（{@code JobTaskCollectItems}）的原料清单：合并 {@code def.inputs} 与本职业全部配方的原料，
+     * 同物品取最大需求量（原版各配方按条件独立判定，原料之间是替代关系而非叠加）。
+     *
+     * <p>不合并会导致面包店的南瓜/奶桶/染料、汉堡店的土豆等只出现在配方里、却永远不被采集，
+     * 对应配方死代码。{@code SimShop.runProductionCycle} 仍用 {@code def.inputs} 的简化周期口径，不受影响。</p>
+     */
+    private static Map<Item, Integer> collectInputs(String name, SimShopRegistry.ShopDef def) {
+        Map<Item, Integer> merged = new LinkedHashMap<>(def.inputs);
+        for (Recipe r : recipesFor(name, def)) {
+            for (Map.Entry<Item, Integer> e : r.inputs.entrySet()) {
+                merged.merge(e.getKey(), e.getValue(), Math::max);
+            }
+        }
+        return merged;
     }
 
     // ------------------------------------------------------------ 伐木场（JobTaskChopTrees）
