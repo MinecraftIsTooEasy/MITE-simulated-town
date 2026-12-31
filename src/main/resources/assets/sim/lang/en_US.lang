@@ -237,9 +237,7 @@ container.sim.Vocation16=Terran former
 # ---------------------------------------------------------------- 牛奶流体与饮品（原版逐字）
 fluid.fluidMilk=fluid Milk
 item.drinkBeerEmpty.name=drinkBeer Empty
-item.bucketMilk.name=Milk Bucket
 container.sim.item_drink_empty=Deals random damage to entities from 0 to 99999
-container.sim.item_bucket_milk=Raw materials for cheese production in cheese factories
 item.blackMilk.tooltip=Cheese factory specific milk
 container.sim.items_drink=Beer: Provides a slight speed boost
 container.sim.sim_gui_BC_Preview=Preview

@@ -5,6 +5,7 @@ import com.trhsy.sim.creativetab.SimCreativeTabs;
 import com.trhsy.sim.material.SimMaterials;
 import net.minecraft.Item;
 import net.minecraft.ItemAxe;
+import net.minecraft.ItemBucketMilk;
 import net.minecraft.ItemBattleAxe;
 import net.minecraft.ItemFood;
 import net.minecraft.ItemBoots;
@@ -139,7 +140,8 @@ public final class SimItems {
             .setUnlocalizedName("drinkBeer");
 
     // ---- 牛奶桶与空酒瓶（忠实对照原版 ItemBucketMilk / ItemDrinkEmpty）----
-    public static final ItemBucketMilk BUCKET_MILK = new ItemBucketMilk(IdUtil.getNextItemID());
+    /** 牛奶桶复用 MITE 原生铁奶桶（{@code Item.bucketIronMilk}），右键行为由 mixin/ItemBucketMilkMixin 覆盖。 */
+    public static final ItemBucketMilk BUCKET_MILK = net.minecraft.Item.bucketIronMilk;
     public static final ItemDrinkEmpty DRINK_EMPTY = new ItemDrinkEmpty(IdUtil.getNextItemID());
 
     // ---- 风车三部件（忠实对照原版 ItemWindmillBase / Sails / Vane）----
@@ -195,7 +197,6 @@ public final class SimItems {
         event.register(SimMod.MOD_ID, "sim:food/fries", "foodFries", FRIES, SimCreativeTabs.TAB);
         event.register(SimMod.MOD_ID, "sim:food/beer", "drinkBeer", BEER, SimCreativeTabs.TAB);
         // MITE 物品图集 basePath 已是 "textures/items"，贴图路径不能再带 items/ 段
-        event.register(SimMod.MOD_ID, "sim:bucket_milk", "bucketMilk", BUCKET_MILK, SimCreativeTabs.TAB);
         event.register(SimMod.MOD_ID, "sim:drinkbeerempty", "drinkBeerEmpty", DRINK_EMPTY, SimCreativeTabs.TAB);
 
         // 风车三部件（16 色帆/叶片由 ItemWindmillPart.registerIcons 自注册）

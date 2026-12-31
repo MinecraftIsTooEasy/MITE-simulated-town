@@ -91,7 +91,12 @@ public final class SimBlocks {
     /** 风车（燃烧态；与静止态共享 TileEntity） */
     public static final com.trhsy.sim.block.BlockWindmill WINDMILL_ACTIVE =
             new com.trhsy.sim.block.BlockWindmill(IdUtil.getNextBlockID(), true);
-    /** 牛奶流体（原版 BlockMilk / FluidMilk；玩家实际通过牛奶桶放置，物品形态不进创造栏） */
+    /**
+     * 牛奶静止态（对应 MITE {@code Block.waterStill}）：id 必须等于 {@link #MILK} + 1。
+     * {@code IdUtil.getNextBlockID()} 递减分配，故这里先构造静止态拿到 N，再构造流动态拿到 N-1。
+     */
+    public static final Block MILK_STILL = new com.trhsy.sim.block.BlockMilkStill(IdUtil.getNextBlockID());
+    /** 牛奶流动流体（对应 MITE {@code Block.waterMoving} 的 BlockFlowing；玩家经牛奶桶放置） */
     public static final Block MILK = new com.trhsy.sim.block.BlockMilk(IdUtil.getNextBlockID());
 
     private SimBlocks() {
@@ -140,11 +145,14 @@ public final class SimBlocks {
         // ⚠ 燃烧态也必须注册物品形态：MITE Block.validate() 会对每个方块构造
         // new ItemStack(this) 并调 getItem().isBlock()，缺物品形态直接 NPE 崩启动
         event.registerItemBlock(SimMod.MOD_ID, WINDMILL_ACTIVE);
-        // 流体同样必须有物品形态过 MITE Block.validate()；实际放置走 ItemBucketMilk，
-        // 因此从创造栏隐藏这个内部 ItemBlock（原版流体亦无独立方块物品）。
+        // 流体同样必须有物品形态过 MITE Block.validate()；实际放置走奶桶，
+        // 因此从创造栏隐藏这两个内部 ItemBlock（原版流体亦无独立方块物品）。
         event.registerItemBlock(SimMod.MOD_ID, MILK);
+        event.registerItemBlock(SimMod.MOD_ID, MILK_STILL);
         net.minecraft.Item.itemsList[MILK.blockID].setCreativeTab(null);
+        net.minecraft.Item.itemsList[MILK_STILL.blockID].setCreativeTab(null);
 
-        SimMod.LOGGER.info("[Sim] 已注册 {} 个方块", 17);
+        SimMod.LOGGER.info("[Sim] 已注册 {} 个方块（牛奶流动/静止 id={}/{}）",
+                18, MILK.blockID, MILK_STILL.blockID);
     }
 }

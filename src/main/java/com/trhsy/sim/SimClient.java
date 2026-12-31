@@ -171,9 +171,9 @@ public class SimClient implements ClientModInitializer {
     private static final java.util.Set<String> OURS = java.util.Set.of(
             // 方块（BlockBase 构造器第 3 参 / setUnlocalizedName）
             "cheeseBlock", "compositeBrick", "controlBox", "lightBox", "markerBar",
-            "blockSpecial", "tinBlock", "tinOre", "tinWorkbench", "fluidMilk",
+            "blockSpecial", "tinBlock", "tinOre", "tinWorkbench", "fluidMilk", "fluidMilkStill",
             // 物品
-            "drinkBeer", "drinkBeerEmpty", "bucketMilk", "foodBurger", "foodCheeseburger",
+            "drinkBeer", "drinkBeerEmpty", "foodBurger", "foodCheeseburger",
             "foodFries", "simReel",
             "tinAxe", "tinBattleAxe", "tinBoots", "tinChestplate", "tinHatchet",
             "tinHelmet", "tinHoe", "tinIngot", "tinKnife", "tinLeggings", "tinMattock",

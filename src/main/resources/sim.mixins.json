@@ -9,12 +9,12 @@
 		"BiomeDecoratorMixin",
 		"WorldGenMinableMixin",
 		"GuiIngameHudMixin",
-		"ItemBucketMixin"
+		"BlockFluidMixin",
+		"ItemMixin",
+		"ItemBucketMilkMixin"
 	],
 	"client": [
-		"EntityRendererMixin",
-		"BlockFluidMixin",
-		"ItemBucketMilkMixin"
+		"EntityRendererMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

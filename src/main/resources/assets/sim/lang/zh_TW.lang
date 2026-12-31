@@ -237,9 +237,7 @@ container.sim.job.builder_Awaiting_terrainType=等待规划工作
 # ---------------------------------------------------------------- 牛奶流体与饮品（原版逐字）
 fluid.fluidMilk=液体奶
 item.drinkBeerEmpty.name=空酒瓶
-item.bucketMilk.name=牛奶桶
 item.blackMilk.tooltip=奶酪工厂专用牛奶
-container.sim.item_bucket_milk=奶酪工厂制作奶酪的原材料
 container.sim.item_drink_empty=对实体造成0-99999的随机伤害
 container.sim.items_drink=啤酒：带来轻微速度提升
 container.sim.sim_gui_BC_Preview=預覽
