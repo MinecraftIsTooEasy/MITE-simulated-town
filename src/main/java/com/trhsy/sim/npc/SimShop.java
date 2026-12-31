@@ -238,7 +238,7 @@ public final class SimShop {
     /**
      * 工厂/商店的一个生产周期：原料齐备 → 消耗 → 把产物放进店里容器。
      *
-     * <p>对应原版各 {@code Job} 的阶段机（如 {@code JobCheesemaker} 用 1 桶奶出 2 块奶酪）。
+     * <p>对应原版各 {@code Job} 的阶段机（如 {@code JobTaskCheesemaker} 用 1 桶奶出 9 块奶酪）。
      * 原料不足就什么都不做，等玩家把箱子补上——这也是原版的实际行为（原版由玩家供料）。
      * 不在此处发工资：原版 {@code Job.pay} 全工程无引用。</p>
      *

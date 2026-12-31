@@ -56,14 +56,20 @@ public final class SimShopRegistry {
         public final Map<Item, Integer> inputs;
         /** 产出（工厂产物 / 商店货架）。 */
         public final Map<Item, Integer> outputs;
+        /**
+         * 营业时「售卖 &lt;product&gt;」的品名（原版 {@code JobTaskShopkeep} 的 product 参数，
+         * 逐字取自 zh_cn.lang）；null 时回退 {@link #outputs} 首项物品显示名。
+         */
+        public final String product;
 
         ShopDef(String building, String jobName, Kind kind,
-                Map<Item, Integer> inputs, Map<Item, Integer> outputs) {
+                Map<Item, Integer> inputs, Map<Item, Integer> outputs, String product) {
             this.building = building;
             this.jobName = jobName;
             this.kind = kind;
             this.inputs = inputs;
             this.outputs = outputs;
+            this.product = product;
         }
     }
 
@@ -89,7 +95,12 @@ public final class SimShopRegistry {
 
     private static void def(String building, String jobName, Kind kind,
                             Map<Item, Integer> in, Map<Item, Integer> out) {
-        BY_NAME.put(building, new ShopDef(building, jobName, kind, in, out));
+        def(building, jobName, kind, in, out, null);
+    }
+
+    private static void def(String building, String jobName, Kind kind,
+                            Map<Item, Integer> in, Map<Item, Integer> out, String product) {
+        BY_NAME.put(building, new ShopDef(building, jobName, kind, in, out, product));
     }
 
     static {
@@ -103,10 +114,12 @@ public final class SimShopRegistry {
         def("鸡蛋农场", "鸡蛋农", Kind.LIVESTOCK, NONE, NONE);
         // 养鸡场：补鸡→照料→屠宰（原版 JobLivestockFarmer chicken / Vocation14=养鸡户）
         def("养鸡场", "养鸡户", Kind.LIVESTOCK, NONE, NONE);
-        // 奶酪工厂：牛奶 → 奶酪（JobCheesemaker / Vocation21=奶酪匠）
-        def("奶酪工厂", "奶酪匠", Kind.FACTORY, map(com.trhsy.sim.item.SimItems.BUCKET_MILK, 1), map(Item.cheese, 2));
+        // 奶酪工厂：1 桶牛奶 → 1 块奶酪块 → 切出 9 个奶酪（原版 JobTaskCheesemaker.java stage6：
+        //   placeInJobChest(new ItemStack(ItemLoader.itemCheese, 9))；JobCheesemaker / Vocation21=奶酪匠）
+        def("奶酪工厂", "奶酪匠", Kind.FACTORY, map(com.trhsy.sim.item.SimItems.BUCKET_MILK, 1), map(Item.cheese, 9));
         // 制糖厂：甘蔗 → 糖（原版 JobSugar.java:59-64，REEDS 1 → SUGAR 1，60000ms）
-        def("制糖厂", "制糖师", Kind.FACTORY, map(Item.reed, 1), map(Item.sugar, 1));
+        //   Shopkeep 品名取自 container.sim.job.Baker_Baking_Sugar=制作糖（JobSugar.java:74，hasFed=false）
+        def("制糖厂", "制糖师", Kind.FACTORY, map(Item.reed, 1), map(Item.sugar, 1), SimNpcText.MAKING_SUGAR);
         // 玻璃工厂：沙子 → 玻璃（JobGlassMaker / Vocation17=玻璃制造商）
         def("玻璃工厂", "玻璃制造商", Kind.FACTORY, map(Block.sand, 3), map(Block.glass, 2));
         // 板砖厂：黏土 → 砖（JobBrickMaker / Vocation25=板砖工匠）
@@ -122,42 +135,55 @@ public final class SimShopRegistry {
         def("羊毛场", "牧羊人", Kind.LIVESTOCK, NONE, NONE);
         // 养兔场：MITE 无兔实体/兔肉，不出活体；小麦照常换算成生鸡肉收益（用户已确认的平台适配）
         def("养兔场", "养兔户", Kind.FACTORY, map(Item.wheat, 3), map(Item.chickenRaw, 1));
-        def("渔场", "渔夫", Kind.FACTORY, NONE, map(Item.fishRaw, 2));   // JobFisherman / Vocation18
+        // 渔场：JobFisherman / Vocation18=渔夫；Shopkeep 品名 container.sim.job.fisherman.farmer.fish=鱼（:108）
+        def("渔场", "渔夫", Kind.FACTORY, NONE, map(Item.fishRaw, 2), SimNpcText.FISH);
 
         // ---------------- 商店（商业分类）----------------
         // 面包店：原版 JobBaker.java:57-62 收麦/蛋/南瓜/奶桶/糖/染料；
-        //   饼干配方需要 DYE 1（JobBaker.java:112-118），MITE 1.6.4 对应 Item.dyePowder
+        //   饼干配方需要 DYE 1（JobBaker.java:112-118），MITE 1.6.4 对应 Item.dyePowder；
+        //   Shopkeep 品名取 container.sim.job.Baker_bread=面包（JobBaker.java:140，hasFed=true）
         def("面包店", "面包师", Kind.SHOP,
                 map(Item.wheat, 3, Item.egg, 1, Item.sugar, 1, Item.dyePowder, 1),
-                map(Item.bread, 3));
-        // 肉铺：原版 JobButcher 把肉挂售
+                map(Item.bread, 3), SimNpcText.BREAD);
+        // 肉铺：原版 JobButcher.java:29-33 从畜牧场收 5 种生肉（MITE 无羊/兔，取 3 种）后只卖不产；
+        //   Shopkeep 品名 container.sim.SELLINGMEAT=肉（:58，hasFed=true）。
+        //   主树不做跨建筑取货，按纯售卖阶段营业、打烊把箱内食物分给全城，不再凭空产出熟肉。
         def("肉铺", "屠夫", Kind.SHOP, NONE,
-                map(Item.beefCooked, 1, Item.porkCooked, 1, Item.chickenCooked, 1, Item.lambchopCooked, 1));
+                map(Item.beefCooked, 1, Item.porkCooked, 1, Item.chickenCooked, 1, Item.lambchopCooked, 1),
+                SimNpcText.SELLING_MEAT);
         // 汉堡店：原版 JobBurgers.java:53-56 Collect BREAD/BEEF/POTATO/cheese；
-        //   配方 BEEF 1 + BREAD 2 → itemBurger（:86-94）、cheese 1 + BEEF 1 + BREAD 2 → itemCheeseburger（:71-79）
+        //   配方 BEEF 1 + BREAD 2 → itemBurger（:86-94）、cheese 1 + BEEF 1 + BREAD 2 → itemCheeseburger（:71-79）；
+        //   Shopkeep 品名 container.sim.job.Grocer1=食品（:114）
         def("汉堡店", "汉堡店老板", Kind.SHOP,
                 map(Item.bread, 2, Item.beefRaw, 1, Item.cheese, 1),
-                map(SimItems.HAMBURGER, 1));
+                map(SimItems.HAMBURGER, 1), SimNpcText.GROCER_GOODS);
         // 麦当劳：原版 JobMcDonald.java:56-62 Collect 生猪排/羊/兔/牛/鸡/鲑鱼/鳕鱼，
-        //   :79-160 Produce 7 条熟肉；MITE 无羊肉/兔肉，取可映射的 5 条（鲑鱼位以大鱼近似）
+        //   :79-160 Produce 7 条熟肉；MITE 无羊肉/兔肉，取可映射的 5 条（鲑鱼位以大鱼近似）；
+        //   Shopkeep 品名 container.sim.job.Grocer1=食品（:164）
         def("麦当劳", "麦当劳老板", Kind.SHOP,
                 map(Item.beefRaw, 1, Item.porkRaw, 1, Item.chickenRaw, 1, Item.fishRaw, 1, Item.fishLargeRaw, 1),
-                map(Item.beefCooked, 1, Item.porkCooked, 1, Item.chickenCooked, 1, Item.fishCooked, 1, Item.fishLargeCooked, 1));
-        // 杂货铺：JobMerchant / Vocation9=杂货商；食品店：JobGrocer / Vocation26=食品商
-        def("杂货铺", "杂货商", Kind.SHOP, NONE,
-                map(Item.bread, 1, Item.appleRed, 1, Item.cookie, 1));
+                map(Item.beefCooked, 1, Item.porkCooked, 1, Item.chickenCooked, 1, Item.fishCooked, 1, Item.fishLargeCooked, 1),
+                SimNpcText.GROCER_GOODS);
+        // 食品店：原版 JobGrocer.java:29-34 从农场收 6 种农产品（马铃薯/胡萝卜/甜菜根/苹果/南瓜/西瓜），
+        //   不加工，Shopkeep 品名 container.sim.job.Grocer1=食品（:60，hasFed=true）。
+        //   主树不做跨建筑取货，同肉铺按纯售卖阶段营业，不再凭空产出面包。
         def("食品店", "食品商", Kind.SHOP, NONE,
-                map(Item.bread, 1, Item.pumpkinPie, 1, Item.cookie, 1));
-        // 叶老酒馆：JobBartender / Vocation37=酒保
-        def("叶老酒馆", "酒保", Kind.SHOP, NONE, map(SimItems.BEER, 1));
+                map(Item.bread, 1, Item.pumpkinPie, 1, Item.cookie, 1),
+                SimNpcText.GROCER_GOODS);
+        // 叶老酒馆：原版 JobBartender.java:29-31 收小麦 16 + 玻璃 16，:63-70 的 Produce 原料表 cakes
+        //   是空列表 ⇒ JobTaskProduceItem 不消耗也不产出任何物品；营业售卖 item.drinkBeer.name=啤酒（:72，hasFed=true）。
+        //   主树按纯售卖阶段营业，不再凭空产出啤酒。
+        def("叶老酒馆", "酒保", Kind.SHOP, NONE, map(SimItems.BEER, 1), SimNpcText.BEER);
 
         // ---------------- 服务型职业（原版 JobSoldier / JobFlower / JobMerchant / 医生）----------------
         // 职业名逐条对齐原版 lang Vocation 键；职业行为由 SimJobRunner 驱动，不走配方表。
+        // 杂货铺：原版 JobMerchant / Vocation9=杂货商，JobTaskShopkeep(product=服务客户, hasFed=false)；
+        //   原版不售货不喂食（交易走 GuiMerchant），此处只保留 SERVICE 一条定义。
         def("军营", "士兵", Kind.SERVICE, NONE, NONE);               // Vocation7
-        def("花店", "插花师", Kind.SERVICE, NONE, NONE);             // Vocation32
-        def("杂货铺", "杂货商", Kind.SERVICE, NONE, NONE);           // Vocation9
-        def("诊所", "赤脚大夫", Kind.SERVICE, NONE, NONE);           // Vocation33
-        def("医院", "妇产科医生", Kind.SERVICE, NONE, NONE);         // Vocation34
+        def("花店", "插花师", Kind.SERVICE, NONE, NONE, SimNpcText.SERVING_CUSTOMERS);   // Vocation32
+        def("杂货铺", "杂货商", Kind.SERVICE, NONE, NONE, SimNpcText.SERVING_CUSTOMERS); // Vocation9
+        def("诊所", "赤脚大夫", Kind.SERVICE, NONE, NONE, SimNpcText.SERVING_CUSTOMERS); // Vocation33
+        def("医院", "妇产科医生", Kind.SERVICE, NONE, NONE, SimNpcText.SERVING_CUSTOMERS); // Vocation34
     }
 
     private SimShopRegistry() {

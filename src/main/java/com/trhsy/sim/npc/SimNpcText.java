@@ -93,6 +93,18 @@ public final class SimNpcText {
     /** 原版 {@code container.sim.job.grocer.farmer.today= 今天没有产品可以卖给小镇居民。}（:53）。 */
     public static final String SHOP_NO_PRODUCE = " 今天没有产品可以卖给小镇居民。";
 
+    // ---- Shopkeep 售卖品名（原版 JobTaskShopkeep 的 product 参数，逐字取自 zh_cn.lang）----
+    /** container.sim.job.Baker_bread=面包（JobBaker.java:140）。 */
+    public static final String BREAD = "面包";
+    /** container.sim.SELLINGMEAT=肉（JobButcher.java:58）。 */
+    public static final String SELLING_MEAT = "肉";
+    /** container.sim.job.Grocer1=食品（JobGrocer:60、JobBurgers:114、JobMcDonald:164）。 */
+    public static final String GROCER_GOODS = "食品";
+    /** container.sim.job.Baker_Baking_Sugar=制作糖（JobSugar:74）。 */
+    public static final String MAKING_SUGAR = "制作糖";
+    /** item.drinkBeer.name=啤酒（JobBartender:72）。 */
+    public static final String BEER = "啤酒";
+
     /** 原版 {@code container.sim.job.builder_Arrived=去上班}（JobTask 阶段 0）。 */
     public static final String ARRIVED_AT_WORK = "去上班";
     /** 原版 {@code container.sim.job_baker1=打开烘焙工具}（JobBaker:49）。 */

@@ -93,6 +93,11 @@ public final class SimJobRunner {
         final long durationMs;
         final String status;
         final Map<Item, Integer> inputs;
+        /**
+         * 每产出一件扣的经费：原版 {@code JobTaskProduceItem} 为 {@code addMoney(-0.2F * maxProd)}
+         * （:114），即 0.2/件；原版不走 ProduceItem 的流程（如 JobTaskCheesemaker）置 0。
+         */
+        float feePerItem = 0.2F;
 
         Recipe(Item output, int outputCount, long durationMs, String status, Object... kv) {
             this.output = output;
@@ -159,8 +164,12 @@ public final class SimJobRunner {
             if ("军营".equals(name)) {
                 tickSoldier(w, npc, b, st, now);
             } else {
-                tickServicer(w, npc, b, st, now);
+                tickServicer(w, npc, b, def, st, now);
             }
+        } else if (def.kind == SimShopRegistry.Kind.SHOP && recipesFor(name, def).isEmpty()) {
+            // 原版肉铺 / 食品店 / 叶老酒馆只营业售卖、打烊把箱内食物分给全城，没有固定产出配方；
+            // 主树不做跨建筑取货，沿用通用阶段会凭空生成物品，故改用服务型阶段驱动。
+            tickServicer(w, npc, b, def, st, now);
         } else if ("伐木场".equals(name)) {
             tickLumberjack(w, npc, b, st, now);
         } else if ("渔场".equals(name)) {
@@ -264,24 +273,24 @@ public final class SimJobRunner {
 
     /**
      * 原版 {@code JobFlower} / {@code JobMerchant} / {@code JobBarefootDoctor} /
-     * {@code JobAccoucheur}：到岗 200ms → {@code JobTaskShopkeep(-1L, "服务客户", false)}。
-     * 白天显示「售卖 服务客户」，11600 后「关闭商店」；{@code hasFed=false}，不喂全城也不广播。
+     * {@code JobAccoucheur}，以及只营业不加工的 {@code JobButcher} / {@code JobGrocer} /
+     * {@code JobBartender}：到岗 200ms → {@code JobTaskShopkeep(-1L, product, hasFed)}
+     * （服务型 {@code hasFed=false}，纯售卖型由 {@link SimShop#tickShopClosing} 打烊喂全城）。
+     * 白天显示「售卖 &lt;product&gt;」，11600 后「关闭商店」。
      */
-    private static void tickServicer(World w, NpcData npc, SimBuilding b, JobState st, long now) {
+    private static void tickServicer(World w, NpcData npc, SimBuilding b,
+                                     SimShopRegistry.ShopDef def, JobState st, long now) {
         if (st.stage == -1) {
             enterStage(npc, st, 0, SimNpcText.ARRIVED_AT_WORK, now);
             return;
         }
         if (st.stage == 0) {
             if (now - st.stageStartMs >= 200L) {
-                enterStage(npc, st, 1, SimNpcText.SHOP_SELLING + " " + SimNpcText.SERVING_CUSTOMERS, now);
+                enterStage(npc, st, 1, shopStatus(npc, def), now);
             }
             return;
         }
-        int time = w.getWorldInfo().getWorldTimeOfDay(w.getDimensionId());
-        st.status = time >= SimShop.SHOP_CLOSE_TIME
-                ? SimNpcText.SHOP_CLOSING
-                : SimNpcText.SHOP_SELLING + " " + SimNpcText.SERVING_CUSTOMERS;
+        st.status = shopStatus(npc, def);
     }
 
     /** 进入下一阶段并扣一次任务饥饿（原版 JobTask.begin:37）。 */
@@ -293,7 +302,11 @@ public final class SimJobRunner {
         npc.setHunger(npc.getHunger() - HUNGER_PER_TASK);
     }
 
-    /** 原版 JobTaskShopkeep:42-44：营业「售卖 <product>」，11600 之后「关闭商店」。 */
+    /**
+     * 原版 JobTaskShopkeep:42-44：营业「售卖 &lt;product&gt;」，11600 之后「关闭商店」。
+     * product 取 {@link SimShopRegistry.ShopDef#product}（原版各 Job 传给 Shopkeep 的品名，
+     * 如「面包」「肉」「食品」「啤酒」「制作糖」「鱼」「服务客户」），为空时回退产物首项显示名。
+     */
     private static String shopStatus(NpcData npc, SimShopRegistry.ShopDef def) {
         if (npc.getEntity() != null && npc.getEntity().worldObj != null) {
             World w = npc.getEntity().worldObj;
@@ -302,7 +315,7 @@ public final class SimJobRunner {
                 return SimNpcText.SHOP_CLOSING;
             }
         }
-        String product = "鱼".equals(def.jobName) ? SimNpcText.FISH
+        String product = def.product != null ? def.product
                 : def.outputs.isEmpty() ? "" : def.outputs.keySet().iterator().next().getItemDisplayName();
         return SimNpcText.SHOP_SELLING + " " + product;
     }
@@ -347,7 +360,14 @@ public final class SimJobRunner {
                 return;
             case 0:
                 if (now - st.stageStartMs >= 200L) {
-                    enterStage(npc, st, 1, SimNpcText.OPEN_BAKING_TOOLS, now);
+                    if ("奶酪工厂".equals(b.blueprintName)) {
+                        // 原版 JobCheesemaker:33-36 到达（job.builder_Arrived）后直接排 CollectItems，
+                        // 没有「打开烘焙工具」阶段
+                        st.subStep = 0;
+                        enterStage(npc, st, 2, SimNpcText.COLLECTING_MATERIALS, now);
+                    } else {
+                        enterStage(npc, st, 1, SimNpcText.OPEN_BAKING_TOOLS, now);
+                    }
                 }
                 return;
             case 1:
@@ -425,7 +445,8 @@ public final class SimJobRunner {
                 return;
             }
             case 4: {
-                // 原版 JobTaskProduceItem：60000ms 加工；到时按本职业配方表扣料、产出入箱
+                // 原版 JobTaskProduceItem：60000ms 加工；到时按本职业配方表扣料、产出入箱，
+                // 每产出 1 件扣 0.2 经费（JobTaskProduceItem.java:114 addMoney(-0.2F * maxProd)）
                 if (now - st.stageStartMs < 60000L) {
                     st.status = SimNpcText.BAKING;
                     return;
@@ -440,7 +461,7 @@ public final class SimJobRunner {
                         if (hasIngredients(st.carried, found, r.inputs)) {
                             consumeIngredients(st.carried, found, r.inputs);
                             insertSomewhere(found, r.output, r.outputCount);
-                            charge(ACTION_COST);
+                            charge(r.feePerItem * r.outputCount);
                             WorkBoxHelper.growSkill(npc, 2, WorkBoxHelper.SKILL_GAIN);
                             SimMod.LOGGER.info("[Sim] {} 完成配方 {}×{}（{}ms）",
                                     b.blueprintName, r.output.getItemDisplayName(), r.outputCount, r.durationMs);
@@ -454,6 +475,12 @@ public final class SimJobRunner {
             default:
                 // 原版 JobTaskShopkeep：营业时状态「售卖 <product>」，打烊「关闭商店」，
                 // 每 60 秒后启动下一轮采集（状态变化在 enterStage 里各扣一次 0.02 饥饿）。
+                if ("奶酪工厂".equals(b.blueprintName)) {
+                    // 原版 JobCheesemaker 没有 Shopkeep 阶段：四个任务（Idle/Collect/Unload/Cheesemaker）
+                    // 跑完后直接排下一轮，不进入售卖。
+                    enterStage(npc, st, 2, SimNpcText.COLLECTING_MATERIALS, now);
+                    return;
+                }
                 if (now - st.stageStartMs >= 60000L) {
                     enterStage(npc, st, 2, SimNpcText.COLLECTING_MATERIALS, now);
                 } else {
@@ -502,18 +529,24 @@ public final class SimJobRunner {
                     Item.fishLargeRaw, 1));
             out.add(new Recipe(Item.fishCooked, 1, 60000L, SimNpcText.BAKING,
                     Item.fishRaw, 1));
-        } else {
-            // 其余原料厂/前店后厂沿用注册表的单条配方，按 60000ms 加工节拍
+        } else if (def.kind == SimShopRegistry.Kind.FACTORY && !def.outputs.isEmpty()) {
+            // 其余原料厂（制糖厂/奶酪工厂/养兔场）沿用注册表的单条配方，按 60000ms 加工节拍
             Map.Entry<Item, Integer> first = def.outputs.entrySet().iterator().next();
             List<Object> kv = new ArrayList<>();
             for (Map.Entry<Item, Integer> e : def.inputs.entrySet()) {
                 kv.add(e.getKey());
                 kv.add(e.getValue());
             }
-            out.add(new Recipe(first.getKey(), first.getValue(), 60000L,
+            Recipe r = new Recipe(first.getKey(), first.getValue(), 60000L,
                     "奶酪匠".equals(def.jobName) ? SimNpcText.MAKING_CHEESE : SimNpcText.BAKING,
-                    kv.toArray()));
+                    kv.toArray());
+            if ("奶酪工厂".equals(name)) {
+                // 原版 JobTaskCheesemaker 直接 placeInJobChest(itemCheese, 9)，不走 JobTaskProduceItem 的 0.2/件加工费
+                r.feePerItem = 0.0F;
+            }
+            out.add(r);
         }
+        // 其余 SHOP（肉铺/食品店/叶老酒馆）原版没有固定产出配方，返回空表：由 tickServicer 驱动
         return out;
     }
 
