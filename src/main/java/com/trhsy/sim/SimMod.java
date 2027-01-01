@@ -51,6 +51,11 @@ public class SimMod implements ModInitializer {
         // 网络通道（GUI 打开、建造请求等自定义包）
         SimNetwork.init();
 
+        // ⚠ 锡工作台门槛改写在 SimEventRIC.onServerStarted 里调用，不能放在此处：
+        // main entrypoint 阶段提前触发 CraftingManager 静态初始化会导致
+        // Block.<clinit> → StatList.initCraftableStats NPE（2027-01-01 探针实证）。
+        // 服务端就绪时所有方块/物品/配方已注册完毕，改写才安全。
+
         LOGGER.info("[Sim] 模拟城市 加载完成");
     }
 }

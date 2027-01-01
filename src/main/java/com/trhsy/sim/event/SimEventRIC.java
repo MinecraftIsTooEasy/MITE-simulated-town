@@ -4,6 +4,7 @@ import com.trhsy.sim.SimMod;
 import com.trhsy.sim.building.BlueprintRegistry;
 import com.trhsy.sim.data.SimNpcRebuildScheduler;
 import com.trhsy.sim.data.SimSaveScheduler;
+import com.trhsy.sim.material.SimWorkbenchGate;
 import com.trhsy.sim.worldgen.TinOreDistributionReport;
 import com.trhsy.sim.entity.EntityDinkEmpty;
 import moddedmite.rustedironcore.api.event.Handlers;
@@ -79,6 +80,13 @@ public final class SimEventRIC {
                 // 恒为空，C2SBuildBlueprint 拿序号 0 就被判越界，所有建筑盒请求一律被拒。
                 // 必须在服务端启动完成、方块表已注册后把蓝图载进来（与存档 BuildJob 恢复同源）。
                 BlueprintRegistry.ensureLoaded();
+                // 锡工作台强制过渡：把铁工作台配方的门槛由铜(4.0)抬升到锡(4.5)。
+                // ⚠ 2027-01-01 实证：FML v4 入口重构时漏掉了 SimWorkbenchGate.apply()，
+                // 导致主树铜工作台能直接合成铁工作台（fml142 分支在 postInit 有调用）。
+                // 必须放在服务端就绪后：main 入口提前触碰 CraftingManager 会触发
+                // Block.<clinit> → StatList.initCraftableStats NPE。此处幂等，
+                // 只抬升门槛弱于锡的配方，不降级其它 mod 的设定。
+                SimWorkbenchGate.apply();
                 com.trhsy.sim.config.SimServerConfig.load();
                 SimMod.LOGGER.info("[Sim] 服务端蓝图已就绪：{} 个", BlueprintRegistry.all().size());
                 SimNpcRebuildScheduler.reset();
