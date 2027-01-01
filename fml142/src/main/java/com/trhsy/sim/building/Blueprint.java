@@ -48,10 +48,22 @@ public class Blueprint {
     public static class Cell {
         public final Block block;
         public final int meta;
+        /**
+         * 该格是否按原版 {@code BuildingBlueprint.isRequiredBlock()} 判定为「不需要玩家供料」。
+         * 目前仅用于原版 {@code minecraft:ice}：1.12.2 冰不在建材列表（免费自动放置），
+         * 但 MITE 1.6.4 冰会无条件融成流动水，故改映为淡蓝玻璃；此标记保证改映后仍不消耗玻璃材料。
+         * 纯内存字段，不写入存档。
+         */
+        public final boolean freeSupply;
 
         Cell(Block block, int meta) {
+            this(block, meta, false);
+        }
+
+        Cell(Block block, int meta, boolean freeSupply) {
             this.block = block;
             this.meta = meta;
+            this.freeSupply = freeSupply;
         }
     }
 

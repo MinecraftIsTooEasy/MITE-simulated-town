@@ -83,7 +83,6 @@ public final class BlueprintRegistry {
         BLOCK_MAP.put("minecraft:soul_sand", Block.slowSand);
         BLOCK_MAP.put("minecraft:obsidian", Block.obsidian);
         BLOCK_MAP.put("minecraft:bedrock", Block.bedrock);
-        BLOCK_MAP.put("minecraft:ice", Block.ice);
         BLOCK_MAP.put("minecraft:snow", Block.blockSnow);
         BLOCK_MAP.put("minecraft:snow_layer", Block.snow);
         BLOCK_MAP.put("minecraft:glowstone", Block.glowStone);
@@ -161,6 +160,11 @@ public final class BlueprintRegistry {
 
         // 玻璃与织物
         BLOCK_MAP.put("minecraft:glass", Block.glass);
+        // 原版 1.12.2 蓝图用冰做淡蓝玻璃幕墙（如世贸中心v2 9877 格）；MITE 1.6.4 BlockIce.updateTick
+        // 在非结冰群系下不看光照、随机 tick 无条件融成流动水（整栋楼变水楼）。故改映 MITE 原生淡蓝玻璃；
+        // 放在 minecraft:glass 之后，保证反向映射 nameOf(Block.glass) 仍返回 minecraft:glass。
+        // 原版 BuildingBlueprint.isRequiredBlock():652-665 不含 Blocks.ICE，故对应 Cell 标 freeSupply=true。
+        BLOCK_MAP.put("minecraft:ice", Block.glass);
         BLOCK_MAP.put("minecraft:glass_pane", Block.thinGlass);
         BLOCK_MAP.put("minecraft:iron_bars", Block.fenceIron);
         BLOCK_MAP.put("minecraft:wool", Block.cloth);
@@ -551,7 +555,7 @@ public final class BlueprintRegistry {
             if (b == Block.bed) {
                 bp.bedCount++;
             }
-            return new Blueprint.Cell(b, sym.meta);
+            return new Blueprint.Cell(b, sym.meta, "minecraft:ice".equals(sym.blockName));
         }
         // 未知字符 → 空气（原版行为一致）
         return new Blueprint.Cell(null, 0);

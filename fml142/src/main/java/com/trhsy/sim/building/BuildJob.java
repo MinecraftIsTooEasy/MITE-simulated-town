@@ -280,7 +280,7 @@ public final class BuildJob {
             }
             // 模组提供的功能性家具 / 灯箱 / 地毯 / 气体等：照常放置，不从箱子扣料。
             // （原版机制：仅"原版建材"需要玩家从箱子供料；模组方块一律由模组免费自动放置）
-            if (!BuildingPlacer.isRequiredBlock(b)) {
+            if (!BuildingPlacer.isRequiredBlock(cell)) {
                 if (SimBlockPlacer.placeCell(world, bp, idx, this.dir, baseX, this.anchorY, baseZ, f, r)) {
                     addBounds(wx, wy, wz);
                     this.placed++;

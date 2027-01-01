@@ -181,7 +181,7 @@ public final class BuildingPlacer {
             }
             // 模组提供的功能性家具 / 灯箱 / 地毯 / 气体等：照常放置，不从箱子扣料
             // （原版机制：仅"原版建材"需要玩家从箱子供料；模组方块一律由模组免费自动放置）
-            if (!isRequiredBlock(b)) {
+            if (!isRequiredBlock(cell)) {
                 if (SimBlockPlacer.placeCell(world, bp, idx, dir, baseX, boxY, baseZ, f, r)) {
                     placed++;
                     minX = Math.min(minX, wx); minY = Math.min(minY, wy); minZ = Math.min(minZ, wz);
@@ -325,6 +325,14 @@ public final class BuildingPlacer {
                 || b == Block.stoneBrick
                 || b == Block.wood             // 原木（Logs）
                 || b == Block.fence;           // 木栅栏
+    }
+
+    /**
+     * 逐格供料判定：原版 {@code minecraft:ice} 不在 {@code BuildingBlueprint.isRequiredBlock()}
+     * 列表内（免费自动放置），改映 MITE 淡蓝玻璃后仍须保持免费，不能把 9877 格冰算成玻璃需求。
+     */
+    static boolean isRequiredBlock(Blueprint.Cell cell) {
+        return cell != null && !cell.freeSupply && isRequiredBlock(cell.block);
     }
 
     /**
@@ -487,7 +495,7 @@ public final class BuildingPlacer {
                     || cell.block == SimBlocks.CONTROL_BOX) {
                 continue;
             }
-            if (!isRequiredBlock(cell.block)) {
+            if (!isRequiredBlock(cell)) {
                 continue;
             }
             int itemId = itemIdForBlock(cell.block);
