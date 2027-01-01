@@ -1,0 +1,31 @@
+plugins {
+    id 'fish-loom' version "${loom_version}"
+    id 'maven-publish'
+}
+
+version = project.mod_version
+group = project.maven_group
+base.archivesName = project.archives_base_name
+
+dependencies {
+    minecraft "org.moddedmite:minecraft:${project.minecraft_version}"
+    mappings "org.moddedmite:mcp:${project.mcp_mappings}:v2"
+    fishloader "org.moddedmite:fishloader:${project.loader_version}"
+    // 基线 jar 的 class 直接放在 src/main/resources/com/trhsy/sim 下，
+    // 编译 src/main/java 里的增量源码时需要它们提供符号；compileOnly 不进产物，避免重复 entry。
+    compileOnly files('src/main/resources')
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(25)
+    withSourcesJar()
+}
+
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            artifactId = base.archivesName.get()
+            from components.java
+        }
+    }
+}

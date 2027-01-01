@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "XXX",
+    "X X",
+    "X X"
+  ],
+  "key": {
+    "X": "sim:tin_ingot"
+  },
+  "result": {
+    "id": "sim:tin_leggings",
+    "count": 1
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "H",
+    "C",
+    "H"
+  ],
+  "key": {
+    "H": "sim:hamburger",
+    "C": "mite:cheese"
+  },
+  "result": {
+    "id": "sim:cheeseburger",
+    "count": 1
+  }
+}

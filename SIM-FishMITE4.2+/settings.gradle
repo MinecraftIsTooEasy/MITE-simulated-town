@@ -1,0 +1,57 @@
+pluginManagement {
+    repositories {
+        maven {
+            url = 'https://mirrors.cloud.tencent.com/nexus/repository/maven-public/'
+            content {
+                excludeGroup 'fish-loom'
+                excludeGroup 'org.moddedmite'
+            }
+        }
+        maven {
+            url = 'https://maven.aliyun.com/repository/gradle-plugin/'
+            content {
+                excludeGroup 'fish-loom'
+                excludeGroup 'org.moddedmite'
+            }
+        }
+        maven {
+            url = 'https://maven.limingzxc.top/repository/maven-public/'
+            content {
+                includeModule 'fish-loom', 'fish-loom.gradle.plugin'
+                includeModule 'org.moddedmite', 'fish-loom'
+            }
+        }
+        maven { url = 'https://maven.fabricmc.net/' }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    repositories {
+        // 本地预置仓库：提前放好 limingzxc 上下载缓慢的大件（如 fishloader 4.2.3 jar）
+        mavenLocal()
+        maven {
+            url = 'https://mirrors.cloud.tencent.com/nexus/repository/maven-public/'
+            content { excludeGroupByRegex 'org\\.moddedmite.*' }
+        }
+        maven {
+            url = 'https://maven.aliyun.com/repository/public/'
+            content { excludeGroupByRegex 'org\\.moddedmite.*' }
+        }
+        maven {
+            url = 'https://maven.limingzxc.top/repository/maven-public/'
+            content { includeGroup 'org.moddedmite' }
+        }
+        maven {
+            // fish-loom 的 fishInstallerRepo 默认仓库（PREFER_SETTINGS 下需显式声明）
+            url = 'https://maven.limingzxc.top/repository/maven-releases/'
+            content { includeGroup 'org.moddedmite' }
+        }
+        maven { url = 'https://maven.fabricmc.net/' }
+        maven { url = 'https://libraries.minecraft.net/' }
+        mavenCentral()
+    }
+}
+
+rootProject.name = 'SIM-FishMITE4.2+'

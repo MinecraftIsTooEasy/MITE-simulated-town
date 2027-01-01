@@ -1,0 +1,171 @@
+# Simulated Town - English (US)
+# Key names mirror the 1.12.2 original for easy migration
+
+# ---------------------------------------------------------------- General
+container.sim.title=| Simulated Town |
+container.sim.config_name1=Sim game configuration
+container.sim.config_name2=sim npc names
+configgui.title=sim config gui
+
+# ---------------------------------------------------------------- Blocks: core boxes
+tile.controlBox.name=control box
+tile.controlBox.top.name=control box
+tile.controlBox.atm.name=ATM control box
+tile.controlBox.other.name=other control box
+tile.constructor_box.name=constructor box
+tile.city_box.name=city box
+tile.farmingBox.name=farming box
+tile.miningBox.name=mining box
+tile.pathBox.name=path box
+tile.markerBar.name=marker bar
+
+# ---------------------------------------------------------------- Blocks: decorative
+tile.lightBox.name=light block
+tile.lightBox.white.name=white light block
+tile.lightBox.red.name=red light block
+tile.lightBox.orange.name=orange light block
+tile.lightBox.yellow.name=yellow light block
+tile.lightBox.green.name=green light block
+tile.lightBox.blue.name=blue light block
+tile.lightBox.purple.name=purple light block
+tile.lightBox.rainbow.name=rainbow light block
+tile.livingBlock.name=carpet
+tile.livingBlock.white.name=white carpet
+tile.livingBlock.orange.name=orange carpet
+tile.livingBlock.magenta.name=magenta carpet
+tile.livingBlock.lightblue.name=light blue carpet
+tile.livingBlock.yellow.name=yellow carpet
+tile.livingBlock.lime.name=lime carpet
+tile.livingBlock.pink.name=pink carpet
+tile.livingBlock.gray.name=gray carpet
+tile.livingBlock.silver.name=silver carpet
+tile.livingBlock.cyan.name=cyan carpet
+tile.livingBlock.purple.name=purple carpet
+tile.livingBlock.blue.name=blue carpet
+tile.livingBlock.brown.name=brown carpet
+tile.livingBlock.green.name=green carpet
+tile.livingBlock.red.name=red carpet
+tile.livingBlock.black.name=black carpet
+tile.compositeBrick.name=composite brick
+
+# ---------------------------------------------------------------- Blocks: special
+tile.blockSpecial.name=air
+tile.blockCarbonDioxide.name=Carbon Dioxide
+tile.blockRadiationGas.name=Radiation Gas
+tile.blockSulphurDioxide.name=Sulphur Dioxide
+tile.blockGasDispenser.carbonDioxide.name=carbon dioxide dispenser
+tile.blockGasDispenser.sulphurDioxide.name=sulphur dioxide dispenser
+tile.blockGasDispenser.radiationGas.name=radiation gas dispenser
+
+# ---------------------------------------------------------------- Blocks: industrial
+tile.windmill.name=Windmill
+tile.cheeseBlock.name=cheese block
+tile.fluidMilk.name=fluid Milk
+
+# ---------------------------------------------------------------- Blocks: tin
+tile.tinOre.name=tin ore
+tile.tinBlock.name=block of tin
+
+# ---------------------------------------------------------------- Items: tin set
+item.tinIngot.name=tin ingot
+item.tinNugget.name=tin nugget
+item.tinPickaxe.name=tin pickaxe
+item.tinShovel.name=tin shovel
+item.tinAxe.name=tin axe
+item.tinHoe.name=tin hoe
+item.tinSword.name=tin sword
+item.tinHelmet.name=tin helmet
+item.tinChestplate.name=tin chestplate
+item.tinLeggings.name=tin leggings
+item.tinBoots.name=tin boots
+
+# ---------------------------------------------------------------- Items
+item.simReel.name=Sim-U-Loader
+container.sim.copper_ingot=used to craft copper tools
+container.sim.tin_ingot=used to craft tin tools
+
+# ---------------------------------------------------------------- Items: food (T4)
+item.foodBurger.name=Burger
+item.foodCheeseburger.name=Cheeseburger
+item.foodFries.name=Fries
+item.drinkBeer.name=Beer
+
+# ---------------------------------------------------------------- Chat
+chat.sim.saving=Simulated Town is about to save city data. Brief lag is possible.
+
+# ---------------------------------------------------------------- Tooltips
+block.sim.control_box.tooltip=Control box: right click to open the management screen
+block.sim.composite_brick.tooltip=Composite brick: high strength building material, mineable with a pickaxe
+block.sim.cheeseBlock.tooltip=Cheese chunks, users make cheese burgers
+
+# ---------------------------------------------------------------- Entities
+entity.sim:npc.name=Citizen
+
+# ---------------------------------------------------------------- 锡衍生物 + 锡工作台（2026-10-05）
+item.tinMattock.name=Tin Mattock
+item.tinBattleAxe.name=Tin Battle Axe
+item.tinWarHammer.name=Tin War Hammer
+item.tinScythe.name=Tin Scythe
+item.tinHatchet.name=Tin Hatchet
+item.tinShears.name=Tin Shears
+item.tinKnife.name=Tin Knife
+tile.tinWorkbench.name=Tin Workbench
+
+# ---------------------------------------------------------------- ManyLib config menu (2026-10-06)
+config.tab.generic=Simulated Town Settings
+config.tab.generic.comment=NPC name style, blueprint language, backup interval, pathfinding attempts.
+config.name.npcNameStyle=NPC Name Style
+config.comment.npcNameStyle=Decides what NPCs are called and which name table is used. Follow Game Language picks the Chinese or English table automatically based on the current client language (vanilla behaviour); Forced Chinese/English ignores the game language. The full name order follows this style (English "Given Family", Chinese "Family Given").
+config.enum.npcNameStyle.AUTO=Follow Game Language
+config.enum.npcNameStyle.ZH=Forced Chinese Names
+config.enum.npcNameStyle.EN=Forced English Names
+config.name.autoSaveInterval=Auto Backup Interval (seconds)
+config.comment.autoSaveInterval=How often the city data is backed up automatically, in seconds. Default 300 = 5 minutes, allowed range 30-3600. Shorter intervals are safer but write to disk more often. Backups go to sim/backup/ inside the save folder and only the 5 most recent are kept.
+
+# ---------------------------------------------------------------- Creative tab (2026-10-06)
+itemGroup.SimulatedTown=Simulated Town
+itemGroup.search=Search
+itemGroup.inventory=Inventory
+
+# ---------------------------------------------------------------- 锡锁链 / 锡币 / 锡砧（2026-11-07）
+item.tinChain.name=Tin Chain
+item.tinChainHelmet.name=Tin Chainmail Helmet
+item.tinChainChestplate.name=Tin Chainmail Chestplate
+item.tinChainLeggings.name=Tin Chainmail Leggings
+item.tinChainBoots.name=Tin Chainmail Boots
+item.tinCoin.name=Tin Coin
+tile.tinAnvil.name=Tin Anvil
+tile.tinAnvil.intact.name=Tin Anvil
+tile.tinAnvil.slightlyDamaged.name=Tin Anvil (Slightly Damaged)
+tile.tinAnvil.veryDamaged.name=Tin Anvil (Very Damaged)
+
+# D7 原版配置补齐 + 停雨提示
+chat.sim.xiayu=Simulated Town: rain has been stopped automatically.
+config.name.populationLimit=Population Limit
+config.comment.populationLimit=Max citizens (0 = unlimited). No new citizens spawn once reached. Vanilla default 0.
+config.name.lumberArea=Lumber Area
+config.comment.lumberArea=Search radius for lumber/glass jobs (vanilla default 60). Those jobs are not ported, so this is kept for reference only.
+config.name.folkTalking=Folk Voice
+config.comment.folkTalking=Play a voice line when folk start work (vanilla default on). No matching sound assets in this port, kept for reference only.
+config.name.expensiveRecipes=Expensive Recipes
+config.comment.expensiveRecipes=Use vanilla expensive recipes (default off). Unused even in vanilla, kept for reference only.
+config.name.materialReminderInterval=Material Reminder Interval
+config.comment.materialReminderInterval=Material reminder interval (vanilla default 3, <=0 falls back to 2000). Unused even in vanilla, kept for reference only.
+config.name.stopRain=Auto Stop Rain
+config.comment.stopRain=Stop rain while the town runs (vanilla default off). Rain is continuously suppressed; announced once per game day.
+config.name.folkTalkingEnglish=English Folk Names (vanilla field)
+config.comment.folkTalkingEnglish=Vanilla name field, overridden by NPC Name Style; kept for reference only.
+
+# Original data HUD (config/sim-hud.properties useOriginalHud=true)
+container.sim.trhsy3=Population
+container.sim.trhsy4=credits
+container.sim.trhsy5=Loading SimCity...
+container.sim.title_days=days %s
+container.sim.simSun=Sun
+container.sim.simMon=Mon
+container.sim.simTue=Tue
+container.sim.simWed=Wed
+container.sim.simThu=Thu
+container.sim.simFri=Fri
+container.sim.simSat=Sat
+container.sim.main_is_old= is old and not feeling very well...oh no!

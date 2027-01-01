@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "AAA",
+    "CBC",
+    "CCC"
+  ],
+  "key": {
+    "A": "minecraft:planks",
+    "B": "mite:copper_hoe",
+    "C": "minecraft:cobblestone"
+  },
+  "result": {
+    "id": "sim:farming_box",
+    "count": 1
+  }
+}

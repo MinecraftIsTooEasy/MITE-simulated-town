@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "sim:cheese_block"
+  ],
+  "result": {
+    "id": "mite:cheese",
+    "count": 9
+  }
+}

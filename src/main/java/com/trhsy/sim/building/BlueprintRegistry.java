@@ -488,6 +488,8 @@ public final class BlueprintRegistry {
             }
         }
 
+        // 依赖排序：先支撑/门框，再双格伴侣，最后挂载方块（火把/梯子/活板门等）
+        bp.placementOrder = SimBlockPlacer.placementOrder(bp);
         return bp;
     }
 

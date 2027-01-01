@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "X X",
+    "X X"
+  ],
+  "key": {
+    "X": "sim:tin_chain"
+  },
+  "result": {
+    "id": "sim:tin_chain_boots",
+    "count": 1
+  }
+}

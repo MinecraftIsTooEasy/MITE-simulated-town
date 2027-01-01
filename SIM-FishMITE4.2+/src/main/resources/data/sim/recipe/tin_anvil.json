@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III",
+    " i ",
+    "iii"
+  ],
+  "key": {
+    "I": "sim:tin_block",
+    "i": "sim:tin_ingot"
+  },
+  "result": {
+    "id": "sim:tin_anvil",
+    "count": 1
+  }
+}

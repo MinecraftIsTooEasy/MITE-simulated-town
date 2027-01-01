@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "AAA",
+    "AAA",
+    "AAA"
+  ],
+  "key": {
+    "A": "mite:cheese"
+  },
+  "result": {
+    "id": "sim:cheese_block",
+    "count": 1
+  }
+}

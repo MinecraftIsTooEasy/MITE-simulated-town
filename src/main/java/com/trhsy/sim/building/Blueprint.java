@@ -84,6 +84,13 @@ public class Blueprint {
 
     public Cell[] cells;
 
+    /**
+     * 按依赖排序的格子访问顺序（由 {@link SimBlockPlacer#placementOrder} 生成）。
+     * 不改动 cells 原索引语义，供 BuildingPlacer / BuildJob 共用；旧档直接构造 Blueprint 时
+     * 若为 null，调用方回退到自然顺序。
+     */
+    public int[] placementOrder;
+
     /** 控制箱在蓝图内的偏移（放置时以此为锚点，保证点击的箱子就是控制箱）。 */
     public int controlX = -1;
     public int controlY = -1;

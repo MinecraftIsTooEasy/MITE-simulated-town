@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IL",
+    "s#"
+  ],
+  "key": {
+    "I": "sim:tin_ingot",
+    "L": "minecraft:leather",
+    "s": "minecraft:stick",
+    "#": "minecraft:planks"
+  },
+  "result": {
+    "id": "sim:tin_workbench",
+    "count": 1
+  }
+}

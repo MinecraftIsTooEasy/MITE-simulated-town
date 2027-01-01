@@ -28,16 +28,18 @@ import net.minecraft.Block;
  *       (0下 1上 2北 3南 4西 5东)；编码一致。</li>
  *   <li>按钮：{@code BlockButton.getFaceMountedTo:57-68} = 1东 2西 3南 4北，bit3(8)=按下；编码一致。</li>
  *   <li>拉杆：{@code BlockLever.getFaceMountedTo:48-62} = 0/7底 1东 2西 3南 4北 5/6顶；编码一致。</li>
- *   <li>活板门：{@code BlockTrapDoor.getFaceMountedTo:131-150} = 0北 1南 2西 3东，bit3(8)=开；编码一致。</li>
+ *   <li>活板门：{@code BlockTrapDoor.java:9-11,131-150} = 0北 1南 2西 3东，
+ *       bit2(4)=开、bit3(8)=上半（旧注释误写成 bit3=开，2027-01-01 按源码更正）；编码一致。</li>
  *   <li>告示牌：{@code BlockSign.getFaceMountedTo:72-86} = 2北 3南 4西 5东；编码一致。</li>
  *   <li>床：1.12.2 = 0南 1西 2北 3东 + bit3(8)床头；MITE {@code BlockBed.getDirectionFacing:25-32}
  *       = 0北 1东 2南 3西。<b>基准差 180°</b>，需要先 +2 转成 MITE 基准再旋转。</li>
- *   <li>门：1.12.2 = 0东 1南 2西 3北 + bit3(8)上半；MITE {@code BlockDoor.getDirectionFacing:520-523}
- *       = 0西 1北 2东 3南。<b>基准差 180°</b>，同样先 +2。</li>
+ *   <li>门：1.12.2 = 0东 1南 2西 3北 + bit2(4)开 + bit3(8)上半；
+ *       MITE {@code BlockDoor.getMetadataNotes:20-21} = 下半 0西 1北 2东 3南 + bit2(4)开，
+ *       上半 bit3(8) + bit0(1)铰链反向。<b>基准差 180°</b>，同样先 +2。</li>
  * </ul>
  *
  * <p>高位标志（床头 +8 / 门上半 +8 / 楼梯翻转 +4 / 栅栏门开 +4 / 按钮按下 +8 /
- * 活板门开 +8）在旋转时原样保留，只处理低位朝向位。</p>
+ * 活板门开 +4、上半 +8）在旋转时按 MITE 实际位定义保留，只处理低位朝向位。</p>
  */
 public final class FacingUtil {
 
@@ -53,7 +55,8 @@ public final class FacingUtil {
      * @return 修正后的 MITE meta；非朝向型方块原样返回
      */
     public static int rotateMeta(Block block, int blueprintMeta, int rotationSteps) {
-        if (block == null || (rotationSteps & 3) == 0 && !needsBaseConvert(block)) {
+        if (block == null || ((rotationSteps & 3) == 0 && !needsBaseConvert(block)
+                && !(isTorch(block) && (blueprintMeta < 1 || blueprintMeta > 5)))) {
             return blueprintMeta;
         }
         int k = rotationSteps & 3;
@@ -65,9 +68,13 @@ public final class FacingUtil {
             return head | bedFToMite(f, k);
         }
         if (block == Block.doorWood || block == Block.doorIron) {
-            int top = blueprintMeta & 8;              // bit3 上半
+            if ((blueprintMeta & 8) != 0) {
+                // MITE 门上半：bit3 恒置，bit0=铰链反向；朝向由下方门格决定
+                return 8 | (blueprintMeta & 1);
+            }
+            int open = blueprintMeta & 4;             // bit2 开
             int f = doorBlueprintToF(blueprintMeta & 3);
-            return top | doorFToMite(f, k);
+            return open | doorFToMite(f, k);
         }
 
         // 楼梯：0东 1西 2南 3北 + bit2 翻转
@@ -76,10 +83,10 @@ public final class FacingUtil {
             int f = stairMetaToF(blueprintMeta & 3);
             return flip | fToStairMeta(rotate(f, k));
         }
-        // 火把：1东 2西 3南 4北 5地面
+        // 火把：1东 2西 3南 4北 5地面；非法 meta(0/6+) 兜底为地面火把
         if (isTorch(block)) {
-            if (blueprintMeta == 5) {
-                return 5; // 地面火把无水平朝向
+            if (blueprintMeta == 5 || blueprintMeta < 1 || blueprintMeta > 5) {
+                return 5;
             }
             int f = torchMetaToF(blueprintMeta);
             return torchFToMeta(rotate(f, k));
@@ -127,11 +134,11 @@ public final class FacingUtil {
             int f = buttonMetaToF(dir); // 与按钮同编码
             return on | buttonFToMeta(rotate(f, k));
         }
-        // 活板门：0北 1南 2西 3东 + bit3 开
+        // 活板门：0北 1南 2西 3东 + bit2(4)开 + bit3(8)上半
         if (block == Block.trapdoor) {
-            int open = blueprintMeta & 8;
+            int flags = blueprintMeta & 12;
             int f = trapdoorMetaToF(blueprintMeta & 3);
-            return open | trapdoorFToMeta(rotate(f, k));
+            return flags | trapdoorFToMeta(rotate(f, k));
         }
         return blueprintMeta;
     }
@@ -163,9 +170,13 @@ public final class FacingUtil {
             return head | bedFToMite(f, k);
         }
         if (block == Block.doorWood || block == Block.doorIron) {
-            int top = meta & 8;
+            if ((meta & 8) != 0) {
+                // 门上半只含铰链位，朝向由下半决定，原地旋转时原样返回
+                return meta;
+            }
+            int open = meta & 4;
             int f = blueprintEncoding ? doorBlueprintToF(meta & 3) : doorMiteToF(meta & 3);
-            return top | doorFToMite(f, k);
+            return open | doorFToMite(rotate(f, k), 0);
         }
         // 其余方块 1.12.2 与 MITE 编码一致，两套入口共用同一套 decode/encode。
         return rotateMeta(block, meta, k);

@@ -257,8 +257,10 @@ public final class BuildJob {
         int[] r = BuildingPlacer.RIGHT[this.dir];
         int baseX = this.anchorX + f[0];
         int baseZ = this.anchorZ + f[1];
-        // 朝向型方块 meta 按「施工朝向 vs 蓝图 DIR」旋转（对齐原版 JobBuilder:410-490）。
-        int facingRotation = (this.dir - bp.direction) & 3;
+        // 依赖排序：支撑/门框 → 植物 → 床/门双格 → 挂载方块（火把/梯子/活板门等）。
+        // 与 BuildingPlacer 共用同一顺序，旧档 nextIndex 语义不变（仍是线性进度游标）。
+        int[] order = bp.placementOrder != null && bp.placementOrder.length == bp.cells.length
+                ? bp.placementOrder : BuildingPlacer.naturalOrder(bp);
 
         int budget = Math.max(1, budgetPerTick());
         int placedThisTick = 0;
@@ -269,8 +271,9 @@ public final class BuildJob {
         int chargedThisTick = 0;
 
         while (this.nextIndex < bp.cells.length && placedThisTick < budget) {
-            int idx = this.nextIndex;
+            int orderIdx = this.nextIndex;
             this.nextIndex++;
+            int idx = order[orderIdx];
 
             int y = idx / (bp.length * bp.width);
             int rem = idx % (bp.length * bp.width);
@@ -309,12 +312,12 @@ public final class BuildJob {
             // 模组提供的功能性家具 / 灯箱 / 地毯 / 气体等：照常放置，不从箱子扣料。
             // （原版机制：仅"原版建材"需要玩家从箱子供料；模组方块一律由模组免费自动放置）
             if (!BuildingPlacer.isRequiredBlock(b)) {
-                world.setBlock(wx, wy, wz, b.blockID,
-                        FacingUtil.rotateMeta(b, cell.meta, facingRotation), 3);
-                addBounds(wx, wy, wz);
-                this.placed++;
-                placedThisTick++;
-                chargedThisTick++;
+                if (SimBlockPlacer.placeCell(world, bp, idx, this.dir, baseX, this.anchorY, baseZ, f, r)) {
+                    addBounds(wx, wy, wz);
+                    this.placed++;
+                    placedThisTick++;
+                    chargedThisTick++;
+                }
                 continue;
             }
             // 结构材料（原版建材）：从箱子取 1 个对应物品，取到才放置。
@@ -330,12 +333,12 @@ public final class BuildJob {
                     break;
                 }
             }
-            world.setBlock(wx, wy, wz, b.blockID,
-                    FacingUtil.rotateMeta(b, cell.meta, facingRotation), 3);
-            addBounds(wx, wy, wz);
-            this.placed++;
-            placedThisTick++;
-            chargedThisTick++;
+            if (SimBlockPlacer.placeCell(world, bp, idx, this.dir, baseX, this.anchorY, baseZ, f, r)) {
+                addBounds(wx, wy, wz);
+                this.placed++;
+                placedThisTick++;
+                chargedThisTick++;
+            }
         }
 
         // 本 tick 实际推进的方块统一扣费（每块 0.02，与原版逐块扣费等价，只是合并成一次记账）。

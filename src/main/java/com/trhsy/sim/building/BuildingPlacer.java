@@ -55,6 +55,15 @@ import java.util.Set;
  */
 public final class BuildingPlacer {
 
+    /** 蓝图未携带 placementOrder 时的自然索引顺序（兼容旧档/运行时构造）。 */
+    static int[] naturalOrder(Blueprint bp) {
+        int[] order = new int[bp.cells == null ? 0 : bp.cells.length];
+        for (int i = 0; i < order.length; i++) {
+            order[i] = i;
+        }
+        return order;
+    }
+
     /** 每个实体方块的建造费用。 */
     public static final float COST_PER_BLOCK = 0.02F;
 
@@ -183,9 +192,8 @@ public final class BuildingPlacer {
         int dir = playerFacing(player);
         int[] f = FORWARD[dir];
         int[] r = RIGHT[dir];
-        // 朝向型方块（床/火把/梯子/门/楼梯等）的 meta 要按「玩家朝向 vs 蓝图 DIR」旋转，
-        // 否则建筑一转向朝向全错（2026-12-19 修复，对齐原版 JobBuilder:410-490）。
-        int facingRotation = (dir - bp.direction) & 3;
+        // 朝向型方块（床/火把/梯子/门/楼梯等）的 meta 由 SimBlockPlacer 按
+        // 「玩家朝向 vs 蓝图 DIR」旋转（2026-12-19 修复，对齐原版 JobBuilder:410-490）。
 
         // 建筑最左下角 = 盒子前向一格（盒子本身永不被占用）
         int baseX = boxX + f[0];
@@ -208,56 +216,61 @@ public final class BuildingPlacer {
         Map<String, Integer> missing = new LinkedHashMap<>();
         boolean shortfall = false;
 
-        for (int y = 0; y < bp.height; y++) {
-            for (int gz = 0; gz < bp.width; gz++) {        // gz = 宽度索引（向右）
-                for (int gx = 0; gx < bp.length; gx++) {   // gx = 长度索引（向前）
-                    Blueprint.Cell cell = bp.cells[bp.indexOf(gx, y, gz)];
-                    int wx = baseX + gx * f[0] + gz * r[0];
-                    int wy = boxY + y;
-                    int wz = baseZ + gx * f[1] + gz * r[1];
+        // 依赖排序：先地板/墙/门框 → 植物 → 床/门双格 → 火把/梯子/活板门等挂载方块，
+        // 避免 MITE Block.isLegalAt 在支撑或伴侣尚未就位时触发 onNotLegal 静默掉落。
+        int[] order = bp.placementOrder != null && bp.placementOrder.length == bp.cells.length
+                ? bp.placementOrder : naturalOrder(bp);
+        for (int idx : order) {
+            Blueprint.Cell cell = bp.cells[idx];
+            int floor = bp.length * bp.width;
+            int y = idx / floor;
+            int rem = idx % floor;
+            int gz = rem / bp.length;
+            int gx = rem % bp.length;
+            int wx = baseX + gx * f[0] + gz * r[0];
+            int wy = boxY + y;
+            int wz = baseZ + gx * f[1] + gz * r[1];
 
-                    if (cell == null || cell.block == null) {
-                        world.setBlockToAir(wx, wy, wz);
-                        continue;
-                    }
-                    Block b = cell.block;
-                    // 气体（BlockSpecial）：空气状占位区，不落实体方块（修复"隐形实心地板"bug）
-                    if (b == SimBlocks.SPECIAL) {
-                        world.setBlockToAir(wx, wy, wz);
-                        continue;
-                    }
-                    // 控制箱：延迟到最后（整栋落成时）再放，避免半截建筑留下孤儿控制箱
-                    if (b == SimBlocks.CONTROL_BOX) {
-                        continue;
-                    }
-                    // 模组提供的功能性家具 / 灯箱 / 地毯 / 气体等：照常放置，不从箱子扣料
-                    // （原版机制：仅"原版建材"需要玩家从箱子供料；模组方块一律由模组免费自动放置）
-                    if (!isRequiredBlock(b)) {
-                        world.setBlock(wx, wy, wz, b.blockID,
-                                FacingUtil.rotateMeta(b, cell.meta, facingRotation), 3);
-                        placed++;
-                        minX = Math.min(minX, wx); minY = Math.min(minY, wy); minZ = Math.min(minZ, wz);
-                        maxX = Math.max(maxX, wx); maxY = Math.max(maxY, wy); maxZ = Math.max(maxZ, wz);
-                        continue;
-                    }
-                    // 结构材料（原版建材）：从箱子取 1 个对应物品，取到才放置，取不到则留空气并记缺料
-                    int itemId = itemIdForBlock(b);
-                    // 免费蓝图（FREE=1）invs 为空，跳过扣料（仅扣钱），避免 NPE
-                    if (!invs.isEmpty()) {
-                        int taken = consumeFromInventory(invs, itemId, cell.meta, 1);
-                        if (taken < 1) {
-                            shortfall = true;
-                            missing.merge(itemName(itemId, cell.meta), 1, Integer::sum);
-                            world.setBlockToAir(wx, wy, wz);
-                            continue;
-                        }
-                    }
-                    world.setBlock(wx, wy, wz, b.blockID,
-                            FacingUtil.rotateMeta(b, cell.meta, facingRotation), 3);
+            if (cell == null || cell.block == null) {
+                world.setBlockToAir(wx, wy, wz);
+                continue;
+            }
+            Block b = cell.block;
+            // 气体（BlockSpecial）：空气状占位区，不落实体方块（修复"隐形实心地板"bug）
+            if (b == SimBlocks.SPECIAL) {
+                world.setBlockToAir(wx, wy, wz);
+                continue;
+            }
+            // 控制箱：延迟到最后（整栋落成时）再放，避免半截建筑留下孤儿控制箱
+            if (b == SimBlocks.CONTROL_BOX) {
+                continue;
+            }
+            // 模组提供的功能性家具 / 灯箱 / 地毯 / 气体等：照常放置，不从箱子扣料
+            // （原版机制：仅"原版建材"需要玩家从箱子供料；模组方块一律由模组免费自动放置）
+            if (!isRequiredBlock(b)) {
+                if (SimBlockPlacer.placeCell(world, bp, idx, dir, baseX, boxY, baseZ, f, r)) {
                     placed++;
                     minX = Math.min(minX, wx); minY = Math.min(minY, wy); minZ = Math.min(minZ, wz);
                     maxX = Math.max(maxX, wx); maxY = Math.max(maxY, wy); maxZ = Math.max(maxZ, wz);
                 }
+                continue;
+            }
+            // 结构材料（原版建材）：从箱子取 1 个对应物品，取到才放置，取不到则留空气并记缺料
+            int itemId = itemIdForBlock(b);
+            // 免费蓝图（FREE=1）invs 为空，跳过扣料（仅扣钱），避免 NPE
+            if (!invs.isEmpty()) {
+                int taken = consumeFromInventory(invs, itemId, cell.meta, 1);
+                if (taken < 1) {
+                    shortfall = true;
+                    missing.merge(itemName(itemId, cell.meta), 1, Integer::sum);
+                    world.setBlockToAir(wx, wy, wz);
+                    continue;
+                }
+            }
+            if (SimBlockPlacer.placeCell(world, bp, idx, dir, baseX, boxY, baseZ, f, r)) {
+                placed++;
+                minX = Math.min(minX, wx); minY = Math.min(minY, wy); minZ = Math.min(minZ, wz);
+                maxX = Math.max(maxX, wx); maxY = Math.max(maxY, wy); maxZ = Math.max(maxZ, wz);
             }
         }
 
@@ -558,8 +571,10 @@ public final class BuildingPlacer {
         }
         Map<Long, int[]> raw = new LinkedHashMap<>();
         int from = Math.max(0, Math.min(fromIndex, bp.cells.length));
-        for (int i = from; i < bp.cells.length; i++) {
-            Blueprint.Cell cell = bp.cells[i];
+        int[] order = bp.placementOrder != null && bp.placementOrder.length == bp.cells.length
+                ? bp.placementOrder : naturalOrder(bp);
+        for (int i = from; i < order.length; i++) {
+            Blueprint.Cell cell = bp.cells[order[i]];
             if (cell == null || cell.block == null || cell.block == SimBlocks.SPECIAL
                     || cell.block == SimBlocks.CONTROL_BOX) {
                 continue;

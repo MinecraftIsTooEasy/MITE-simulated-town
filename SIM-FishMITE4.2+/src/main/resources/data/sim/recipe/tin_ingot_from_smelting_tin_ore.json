@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:smelting",
+  "ingredient": "sim:tin_ore",
+  "result": {
+    "id": "sim:tin_ingot",
+    "count": 1
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "AAA",
+    "CBC",
+    "CCC"
+  ],
+  "key": {
+    "A": "minecraft:planks",
+    "B": "sim:marker_bar",
+    "C": "minecraft:cobblestone"
+  },
+  "result": {
+    "id": "sim:path_box",
+    "count": 1
+  }
+}

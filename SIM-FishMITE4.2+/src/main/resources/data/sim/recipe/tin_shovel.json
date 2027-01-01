@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "X",
+    "#",
+    "#"
+  ],
+  "key": {
+    "X": "sim:tin_ingot",
+    "#": "minecraft:stick"
+  },
+  "result": {
+    "id": "sim:tin_shovel",
+    "count": 1
+  }
+}

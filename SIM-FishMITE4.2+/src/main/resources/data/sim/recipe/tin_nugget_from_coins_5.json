@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "sim:tin_coin",
+    "sim:tin_coin",
+    "sim:tin_coin",
+    "sim:tin_coin",
+    "sim:tin_coin"
+  ],
+  "result": {
+    "id": "sim:tin_nugget",
+    "count": 5
+  }
+}
