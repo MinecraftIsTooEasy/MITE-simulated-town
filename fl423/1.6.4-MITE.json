@@ -1,0 +1,355 @@
+{
+  "id": "1.6.4-MITE",
+  "type": "release",
+  "time": "2026-12-31T16:52:05.000000Z",
+  "releaseTime": "2013-09-19T15:52:37.000000Z",
+  "mainClass": "PclCompatLauncher",
+  "javaVersion": {
+    "component": "java-runtime-epsilon",
+    "majorVersion": 25
+  },
+  "arguments": {
+    "jvm": [
+      "--enable-native-access=ALL-UNNAMED",
+      "-Dlog4j.configurationFile=log4j2.xml",
+      "-Dlog.file.prefix=client-lwjgl3",
+      "-Dfish.lwjgl3.hidpi=true",
+      "-Djava.awt.headless=true",
+      "-Dfabric.debug.disableClassPathIsolation=true",
+      "-Djava.library.path=${natives_directory}",
+      "-cp",
+      "${classpath}"
+    ],
+    "game": [
+      "--username",
+      "${auth_player_name}",
+      "--session",
+      "${auth_session}",
+      "--version",
+      "1.6.4",
+      "--gameDir",
+      "${game_directory}",
+      "--assetsDir",
+      "${game_assets}",
+      "--accessToken",
+      "${auth_access_token}",
+      "--uuid",
+      "${auth_uuid}"
+    ]
+  },
+  "libraries": [
+    {
+      "name": "argo:argo:2.25_fixed",
+      "downloads": {
+        "artifact": {
+          "path": "argo/argo/2.25_fixed/argo-2.25_fixed.jar",
+          "url": "https://libraries.minecraft.net/argo/argo/2.25_fixed/argo-2.25_fixed.jar",
+          "sha1": "751761ce15a3e3aaf3fc75b9f013ff8f7b88a585",
+          "size": 74953
+        }
+      }
+    },
+    {
+      "name": "com.ibm.icu:icu4j:79.1",
+      "downloads": {
+        "artifact": {
+          "path": "com/ibm/icu/icu4j/79.1/icu4j-79.1.jar",
+          "url": "https://maven.aliyun.com/repository/public/com/ibm/icu/icu4j/79.1/icu4j-79.1.jar",
+          "sha1": "e9625cd26b59e7929978f649d0e7152a99a3de35",
+          "size": 15257985
+        }
+      }
+    },
+    {
+      "name": "com.mojang:authlib:1.5.21",
+      "downloads": {
+        "artifact": {
+          "path": "com/mojang/authlib/1.5.21/authlib-1.5.21.jar",
+          "url": "https://libraries.minecraft.net/com/mojang/authlib/1.5.21/authlib-1.5.21.jar",
+          "sha1": "aefba0d5b53fbcb70860bc8046ab95d5854c07a5",
+          "size": 64412
+        }
+      }
+    },
+    {
+      "name": "com.paulscode:codecjorbis:20101023",
+      "downloads": {
+        "artifact": {
+          "path": "com/paulscode/codecjorbis/20101023/codecjorbis-20101023.jar",
+          "url": "https://libraries.minecraft.net/com/paulscode/codecjorbis/20101023/codecjorbis-20101023.jar",
+          "sha1": "c73b5636faf089d9f00e8732a829577de25237ee",
+          "size": 103871
+        }
+      }
+    },
+    {
+      "name": "com.paulscode:codecwav:20101023",
+      "downloads": {
+        "artifact": {
+          "path": "com/paulscode/codecwav/20101023/codecwav-20101023.jar",
+          "url": "https://libraries.minecraft.net/com/paulscode/codecwav/20101023/codecwav-20101023.jar",
+          "sha1": "12f031cfe88fef5c1dd36c563c0a3a69bd7261da",
+          "size": 5618
+        }
+      }
+    },
+    {
+      "name": "com.paulscode:libraryjavasound:20101123",
+      "downloads": {
+        "artifact": {
+          "path": "com/paulscode/libraryjavasound/20101123/libraryjavasound-20101123.jar",
+          "url": "https://libraries.minecraft.net/com/paulscode/libraryjavasound/20101123/libraryjavasound-20101123.jar",
+          "sha1": "5c5e304366f75f9eaa2e8cca546a1fb6109348b3",
+          "size": 21679
+        }
+      }
+    },
+    {
+      "name": "com.paulscode:librarylwjglopenal:20100824",
+      "downloads": {
+        "artifact": {
+          "path": "com/paulscode/librarylwjglopenal/20100824/librarylwjglopenal-20100824.jar",
+          "url": "https://libraries.minecraft.net/com/paulscode/librarylwjglopenal/20100824/librarylwjglopenal-20100824.jar",
+          "sha1": "73e80d0794c39665aec3f62eee88ca91676674ef",
+          "size": 18981
+        }
+      }
+    },
+    {
+      "name": "com.paulscode:soundsystem:20120107",
+      "downloads": {
+        "artifact": {
+          "path": "com/paulscode/soundsystem/20120107/soundsystem-20120107.jar",
+          "url": "https://libraries.minecraft.net/com/paulscode/soundsystem/20120107/soundsystem-20120107.jar",
+          "sha1": "419c05fe9be71f792b2d76cfc9b67f1ed0fec7f6",
+          "size": 65020
+        }
+      }
+    },
+    {
+      "name": "commons-codec:commons-codec:1.23.0",
+      "downloads": {
+        "artifact": {
+          "path": "commons-codec/commons-codec/1.23.0/commons-codec-1.23.0.jar",
+          "url": "https://maven.aliyun.com/repository/public/commons-codec/commons-codec/1.23.0/commons-codec-1.23.0.jar",
+          "sha1": "11adf2daaeb941e80599a3e8010d63aed995f509",
+          "size": 440773
+        }
+      }
+    },
+    {
+      "name": "commons-io:commons-io:2.22.0",
+      "downloads": {
+        "artifact": {
+          "path": "commons-io/commons-io/2.22.0/commons-io-2.22.0.jar",
+          "url": "https://maven.aliyun.com/repository/public/commons-io/commons-io/2.22.0/commons-io-2.22.0.jar",
+          "sha1": "5b1e18bc0ad651ed878029d83f88d9c8189fd51e",
+          "size": 609182
+        }
+      }
+    },
+    {
+      "name": "it.unimi.dsi:fastutil:8.5.12",
+      "downloads": {
+        "artifact": {
+          "path": "it/unimi/dsi/fastutil/8.5.12/fastutil-8.5.12.jar",
+          "url": "https://maven.aliyun.com/repository/public/it/unimi/dsi/fastutil/8.5.12/fastutil-8.5.12.jar",
+          "sha1": "c24946d46824bd528054bface3231d2ecb7e95e8",
+          "size": 23326598
+        }
+      }
+    },
+    {
+      "name": "net.sf.jopt-simple:jopt-simple:5.0.4",
+      "downloads": {
+        "artifact": {
+          "path": "net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar",
+          "url": "https://libraries.minecraft.net/net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar",
+          "sha1": "4fdac2fbe92dfad86aa6e9301736f6b4342a3f5c",
+          "size": 78146
+        }
+      }
+    },
+    {
+      "name": "org.bouncycastle:bcprov-jdk18on:1.87",
+      "downloads": {
+        "artifact": {
+          "path": "org/bouncycastle/bcprov-jdk18on/1.87/bcprov-jdk18on-1.87.jar",
+          "url": "https://maven.aliyun.com/repository/public/org/bouncycastle/bcprov-jdk18on/1.87/bcprov-jdk18on-1.87.jar",
+          "sha1": "3cf2bbc1280a743fd3d4d7d556883c13e5d28be5",
+          "size": 7337657
+        }
+      }
+    },
+    {
+      "name": "org.moddedmite:fishloader:4.2.3",
+      "downloads": {
+        "artifact": {
+          "path": "org/moddedmite/fishloader/4.2.3/fishloader-4.2.3.jar",
+          "url": "https://maven.limingzxc.top/repository/maven-public/org/moddedmite/fishloader/4.2.3/fishloader-4.2.3.jar",
+          "sha1": "763bf3b392df7c73debd72110e23a53612cdc298",
+          "size": 20793371
+        }
+      }
+    },
+    {
+      "name": "org.moddedmite:fishloader:4.2.3:lwjgl3",
+      "downloads": {
+        "artifact": {
+          "path": "org/moddedmite/fishloader/4.2.3/fishloader-4.2.3-lwjgl3.jar",
+          "url": "https://maven.limingzxc.top/repository/maven-public/org/moddedmite/fishloader/4.2.3/fishloader-4.2.3-lwjgl3.jar",
+          "sha1": "5a58f6f54b05d171a3330e985eb7c1a9914a89a3",
+          "size": 310220
+        }
+      }
+    },
+    {
+      "name": "org.lwjgl:lwjgl:3.4.3",
+      "downloads": {
+        "artifact": {
+          "path": "org/lwjgl/lwjgl/3.4.3/lwjgl-3.4.3.jar",
+          "url": "https://maven.aliyun.com/repository/public/org/lwjgl/lwjgl/3.4.3/lwjgl-3.4.3.jar",
+          "sha1": "7ab5265a73d8a959ed62332d546536ae6be2f0d5",
+          "size": 1255440
+        }
+      }
+    },
+    {
+      "name": "org.lwjgl:lwjgl:3.4.3",
+      "natives": {
+        "windows": "natives-windows"
+      },
+      "extract": {
+        "exclude": [
+          "META-INF/"
+        ]
+      },
+      "downloads": {
+        "classifiers": {
+          "natives-windows": {
+            "path": "org/lwjgl/lwjgl/3.4.3/lwjgl-3.4.3-natives-windows.jar",
+            "url": "https://maven.aliyun.com/repository/public/org/lwjgl/lwjgl/3.4.3/lwjgl-3.4.3-natives-windows.jar",
+            "sha1": "27e3d2f08b2bcf4fb56a58b836d9437419b980d7",
+            "size": 178848
+          }
+        }
+      }
+    },
+    {
+      "name": "org.lwjgl:lwjgl-opengl:3.4.3",
+      "downloads": {
+        "artifact": {
+          "path": "org/lwjgl/lwjgl-opengl/3.4.3/lwjgl-opengl-3.4.3.jar",
+          "url": "https://maven.aliyun.com/repository/public/org/lwjgl/lwjgl-opengl/3.4.3/lwjgl-opengl-3.4.3.jar",
+          "sha1": "b81769ee48050f8c71e70839505f350bf9219d90",
+          "size": 953649
+        }
+      }
+    },
+    {
+      "name": "org.lwjgl:lwjgl-opengl:3.4.3",
+      "natives": {
+        "windows": "natives-windows"
+      },
+      "extract": {
+        "exclude": [
+          "META-INF/"
+        ]
+      },
+      "downloads": {
+        "classifiers": {
+          "natives-windows": {
+            "path": "org/lwjgl/lwjgl-opengl/3.4.3/lwjgl-opengl-3.4.3-natives-windows.jar",
+            "url": "https://maven.aliyun.com/repository/public/org/lwjgl/lwjgl-opengl/3.4.3/lwjgl-opengl-3.4.3-natives-windows.jar",
+            "sha1": "8f46f873190aa1d89f0f59818afcf125bd88adde",
+            "size": 98282
+          }
+        }
+      }
+    },
+    {
+      "name": "org.lwjgl:lwjgl-openal:3.4.3",
+      "downloads": {
+        "artifact": {
+          "path": "org/lwjgl/lwjgl-openal/3.4.3/lwjgl-openal-3.4.3.jar",
+          "url": "https://maven.aliyun.com/repository/public/org/lwjgl/lwjgl-openal/3.4.3/lwjgl-openal-3.4.3.jar",
+          "sha1": "32b52cda5af6937a4e4bd321bdb83082025cb332",
+          "size": 154573
+        }
+      }
+    },
+    {
+      "name": "org.lwjgl:lwjgl-openal:3.4.3",
+      "natives": {
+        "windows": "natives-windows"
+      },
+      "extract": {
+        "exclude": [
+          "META-INF/"
+        ]
+      },
+      "downloads": {
+        "classifiers": {
+          "natives-windows": {
+            "path": "org/lwjgl/lwjgl-openal/3.4.3/lwjgl-openal-3.4.3-natives-windows.jar",
+            "url": "https://maven.aliyun.com/repository/public/org/lwjgl/lwjgl-openal/3.4.3/lwjgl-openal-3.4.3-natives-windows.jar",
+            "sha1": "097c14cc0c264d64e4200fc319d86f559f8a6931",
+            "size": 992735
+          }
+        }
+      }
+    },
+    {
+      "name": "org.lwjgl:lwjgl-sdl:3.4.3",
+      "downloads": {
+        "artifact": {
+          "path": "org/lwjgl/lwjgl-sdl/3.4.3/lwjgl-sdl-3.4.3.jar",
+          "url": "https://maven.aliyun.com/repository/public/org/lwjgl/lwjgl-sdl/3.4.3/lwjgl-sdl-3.4.3.jar",
+          "sha1": "c02146735d6ff70d070c73532b435e5c893a346b",
+          "size": 989769
+        }
+      }
+    },
+    {
+      "name": "org.lwjgl:lwjgl-sdl:3.4.3",
+      "natives": {
+        "windows": "natives-windows"
+      },
+      "extract": {
+        "exclude": [
+          "META-INF/"
+        ]
+      },
+      "downloads": {
+        "classifiers": {
+          "natives-windows": {
+            "path": "org/lwjgl/lwjgl-sdl/3.4.3/lwjgl-sdl-3.4.3-natives-windows.jar",
+            "url": "https://maven.aliyun.com/repository/public/org/lwjgl/lwjgl-sdl/3.4.3/lwjgl-sdl-3.4.3-natives-windows.jar",
+            "sha1": "b91110fdb7a3c09feaac07ee06e0757a8ac33d03",
+            "size": 1241055
+          }
+        }
+      }
+    },
+    {
+      "name": "local:pcl-compat-launcher:1.0",
+      "downloads": {
+        "artifact": {
+          "path": "local/pcl-compat-launcher/1.0/pcl-compat-launcher-1.0.jar",
+          "url": "https://example.invalid/local/pcl-compat-launcher/1.0/pcl-compat-launcher-1.0.jar",
+          "sha1": "d58c5a18c2e6699245d8f1b3f2344c7fd721c6b9",
+          "size": 2046
+        }
+      }
+    }
+  ],
+  "minimumLauncherVersion": 21,
+  "downloads": {
+    "client": {
+      "path": "1.6.4-MITE/1.6.4-MITE.jar",
+      "url": "https://libraries.minecraft.net/1.6.4-MITE/1.6.4-MITE.jar",
+      "sha1": "6e95e29fdfceeaf61f46d5a237de9d09aa7c81ae",
+      "size": 6195082
+    }
+  }
+}
