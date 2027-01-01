@@ -169,3 +169,25 @@ container.sim.simThu=Thu
 container.sim.simFri=Fri
 container.sim.simSat=Sat
 container.sim.main_is_old= is old and not feeling very well...oh no!
+
+# ---------------------------------------------------------------- MITE 工作台/材质名（动态拼接 *.name，修复翻译失效）
+material.flint.name=Flint
+material.obsidian.name=Obsidian
+material.copper.name=Copper
+material.silver.name=Silver
+material.gold.name=Gold
+material.iron.name=Iron
+material.ancientMetal.name=Ancient Metal
+material.mithril.name=Mithril
+material.adamantium.name=Adamantium
+material.tin.name=Tin
+tile.toolbench.flint.name=Flint Tool Bench
+tile.toolbench.copper.name=Copper Workbench
+tile.toolbench.silver.name=Silver Workbench
+tile.toolbench.gold.name=Gold Workbench
+tile.toolbench.iron.name=Iron Workbench
+tile.toolbench.ancient_metal.name=Ancient Metal Workbench
+tile.toolbench.mithril.name=Mithril Workbench
+tile.toolbench.adamantium.name=Adamantium Workbench
+tile.toolbench.obsidian.name=Obsidian Tool Bench
+tile.toolbench.tin.name=Tin Workbench

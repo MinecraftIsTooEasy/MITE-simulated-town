@@ -1320,3 +1320,25 @@ container.sim.folk_data_a_baby_day=因无医疗设施难产致死(建议修建�
 container.sim.job.cheese_maker.Extracting1=缺少牛奶块，无法制作奶酪
 container.sim.job.cheese_maker.Extracting2=缺少奶酪放置位，无法制作奶酪
 container.sim.job_coll_items=无法获取原料
+
+# ---------------------------------------------------------------- MITE 工作台/材质名（动态拼接 *.name，修复翻译失效）
+material.flint.name=燧石
+material.obsidian.name=黑曜石
+material.copper.name=銅
+material.silver.name=銀
+material.gold.name=金
+material.iron.name=鐵
+material.ancientMetal.name=古代金屬
+material.mithril.name=秘銀
+material.adamantium.name=艾德曼
+material.tin.name=錫
+tile.toolbench.flint.name=燧石工具台
+tile.toolbench.copper.name=銅工作台
+tile.toolbench.silver.name=銀工作台
+tile.toolbench.gold.name=金工作台
+tile.toolbench.iron.name=鐵工作台
+tile.toolbench.ancient_metal.name=古代金屬工作台
+tile.toolbench.mithril.name=秘銀工作台
+tile.toolbench.adamantium.name=艾德曼工作台
+tile.toolbench.obsidian.name=黑曜石工具台
+tile.toolbench.tin.name=錫工作台
