@@ -45,7 +45,15 @@ replay_*.log
 /.workbuddy/
 /sim_backup/
 /run-test/
-/fml142/
+/fml142/.gradle/
+/fml142/build/
+/fml142/libs/
+/fml142/src_bak_*/
+/fml142/_*/
+/fml142/*.log
+/fml142/*.txt
+/fml142/*.json
+/fml142/*.class
 /fish-example-mod-fml1.4.2/
 /fish-example-mod-fml1.4.2.rar
 

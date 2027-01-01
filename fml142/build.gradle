@@ -1,0 +1,109 @@
+plugins {
+    id 'java'
+}
+
+group = 'com.trhsy'
+version = '1.1.0-fml1.4.2'
+
+java {
+    // ⚠ MITF 客户端强制 Java 8（PCL InstanceForcedJava = jre8；FML Main / ITF 类均 major 52）
+    sourceCompatibility = JavaVersion.VERSION_1_8
+    targetCompatibility = JavaVersion.VERSION_1_8
+}
+
+// ⚠ 142 树是普通 java 插件，不会自动读 gradle.properties 的 archives_base_name，
+// 必须显式应用。archives_base_name 在 gradle.properties 里用 \u 转义形式
+// （[\u6a21\u62df\u57ce\u5e02]simulated-town = [模拟城市]simulated-town），
+// 因 gradle.properties 为 ISO-8859-1，不能写裸中文。Gradle 读取时会解码成 [模拟城市]。
+base {
+    archivesName = project.findProperty('archives_base_name') ?: 'simulated-town'
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    // FML 1.4.2 编译依赖：MITE 运行时 jar 的 deobf 版（类名/方法名 deobf，字段名保持 obf 真名）
+    // + FishModLoader 1.4.2 本体（提供 net.xiaoyu233.fml.* 与内嵌 mixin）
+    compileOnly files('libs/mite-mcp.jar')
+    compileOnly files('libs/FishModLoader-v1.4.2.jar')
+    // 运行时由游戏启动器提供（客户端 libraries/org/lwjgl/lwjgl/2.9.0）；
+    // 仅编译期需要，供市民头顶 billboard 文字的 GL 状态调用（mite-mcp.jar 字节码本身也引用 GL11）。
+    // ⚠ compileOnly：绝不打进产出 jar，避免与启动器的 lwjgl 重复。
+    compileOnly files('libs/lwjgl-2.9.0.jar')
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 8
+    options.compilerArgs = ['-Xmaxerrs', '3000', '-Xlint:none']
+}
+
+jar {
+    from('src/main/resources')
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+// ---------------------------------------------------------------- 自动部署
+// 两个客户端都要部署：
+//   - MITF R16e 客户端：装了 MITE-ITF（历史环境，ITF 自己会扩容 is_normal_cube_lookup）
+//   - MITE-SIM 客户端：玩家实际使用的环境，**没有 ITF**，正是本次 ID 表扩容补丁要覆盖的场景
+def deployTargets = [
+        new File('D:/MITF R16e 客户端/.minecraft/versions/1.6.4-MITE/mods'),
+        new File('D:/MITE-SIM/.minecraft/versions/1.6.4-MITE/mods'),
+]
+
+def isSimJar(File f) {
+    if (f == null || !f.isFile() || !f.name.toLowerCase().endsWith('.jar')) return false
+    try {
+        def z = new java.util.zip.ZipFile(f)
+        try {
+            def e = z.getEntry('mod.json')
+            if (e == null) return false
+            def txt = z.getInputStream(e).getText('UTF-8')
+            return txt.contains('com.trhsy.sim.SimMod')
+        } finally {
+            z.close()
+        }
+    } catch (Exception ex) {
+        return false
+    }
+}
+
+tasks.register('deployTest') {
+    dependsOn tasks.named('jar')
+
+    doLast {
+        def newJar = tasks.named('jar').flatMap { it.archiveFile }.get().asFile
+        deployTargets.each { mods ->
+            if (!mods.isDirectory()) {
+                println "[Sim] 跳过不存在的部署目标: ${mods}"
+                return
+            }
+            // 覆盖前先备份并移出旧 jar（绝不在 mods 内留第二个 sim jar，避免重复 mod id）
+            mods.listFiles().each { f ->
+                if (isSimJar(f)) {
+                    def backupDir = new File(mods.parentFile.parentFile.parentFile.parentFile, 'sim_backup')
+                    backupDir.mkdirs()
+                    def stamp = new java.text.SimpleDateFormat('yyyyMMdd_HHmmss').format(new Date())
+                    def target = new File(backupDir, "simulated-town-${stamp}.jar")
+                    java.nio.file.Files.copy(f.toPath(), target.toPath(),
+                            java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                    println "[Sim] 已备份旧 sim jar: ${f.name} -> ${target}"
+                    f.delete()
+                    println "[Sim] 已移出旧 sim jar（避免重复 mod id）: ${f.name}"
+                }
+            }
+            project.copy {
+                from newJar
+                into mods
+            }
+            println "[Sim] 已部署: ${mods} / ${newJar.name}"
+        }
+    }
+}
+
+tasks.named('build') {
+    finalizedBy 'deployTest'
+}
