@@ -84,6 +84,6 @@ JAVA_HOME="X:/your java home/jdk17" ./gradlew clean build -x test --offline
 
 本仓库只含 FML 3.4.2 主树（`src/`）。FML 1.4.2 分支（`fml142/`）不在本仓库的范围内。
 
-## 许可
+## 版权声明
 
-CC0-1.0。原版 Simulated Town 由 Trhsy 创作，本项目为学习目的的非官方移植实现。
+原版 Simulated Town 由 Trhsy 创作并保留全部权利。本仓库为学习研究用途的非官方移植实现，不提供任何开源许可，源码不对外公开。

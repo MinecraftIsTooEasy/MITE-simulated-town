@@ -26,7 +26,3 @@ To target **MITE R195**, change both settings in `gradle.properties` and reload 
 minecraft_version=195
 mcp_mappings=195+build.1
 ```
-
-## License
-
-[CC0 1.0](LICENSE)

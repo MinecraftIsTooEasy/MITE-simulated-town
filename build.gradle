@@ -218,13 +218,6 @@ java {
     targetCompatibility = JavaVersion.VERSION_17
 }
 
-jar {
-    inputs.property "archivesName", project.base.archivesName
-
-    from("LICENSE") {
-        rename { "${it}_${inputs.properties.archivesName}"}
-    }
-}
 
 // ---------------------------------------------------------------- 自动部署
 // 每次构建成功后，把新 jar 自动复制到实测客户端的 mods 目录（覆盖旧版），

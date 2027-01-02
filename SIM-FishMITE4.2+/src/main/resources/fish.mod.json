@@ -12,7 +12,6 @@
     "homepage": "https://trhsy.github.io/",
     "issues": "https://github.com/mcnb-Flash/MITE-simulated-town/issues"
   },
-  "license": "CC0-1.0",
   "icon": "assets/sim/icon.png",
   "environment": "*",
   "entrypoints": {
